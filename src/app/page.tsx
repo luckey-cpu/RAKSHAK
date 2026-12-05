@@ -306,6 +306,47 @@ export default function HomePage() {
               </span>
             </Link>
           </div>
+
+          {/* RAKSHAK 2.0 Advanced Modules Bar */}
+          <div className="mt-10 bg-slate-900 text-white rounded-3xl p-6 border border-slate-800 shadow-lg">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
+                  New in RAKSHAK 2.0
+                </span>
+                <h3 className="text-lg font-black">Smart Public Safety &amp; Response Modules</h3>
+              </div>
+              <Link href="/dashboard" className="text-xs font-bold text-amber-400 hover:underline">
+                Open Citizen Dashboard →
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+              <Link href="/voice-assistant" className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition">
+                <strong className="block text-amber-400">AI Voice Assist</strong>
+                <span className="text-[11px] text-slate-300">Hindi / Hinglish / EN</span>
+              </Link>
+              <Link href="/nearby" className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition">
+                <strong className="block text-emerald-400">Nearby Services</strong>
+                <span className="text-[11px] text-slate-300">Hospitals, Police, Fire</span>
+              </Link>
+              <Link href="/alerts" className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition">
+                <strong className="block text-cyan-400">Disaster Alerts</strong>
+                <span className="text-[11px] text-slate-300">Flood, Rain, Heatwave</span>
+              </Link>
+              <Link href="/sos" className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition">
+                <strong className="block text-red-400">Family SOS</strong>
+                <span className="text-[11px] text-slate-300">Trusted Contacts + GPS</span>
+              </Link>
+              <Link href="/volunteer" className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition">
+                <strong className="block text-indigo-400">Volunteer Portal</strong>
+                <span className="text-[11px] text-slate-300">Safe Task Coordination</span>
+              </Link>
+              <Link href="/analytics" className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition">
+                <strong className="block text-orange-400">Risk Heatmap</strong>
+                <span className="text-[11px] text-slate-300">Hotspots &amp; Trends</span>
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 

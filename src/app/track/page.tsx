@@ -17,8 +17,11 @@ import {
   MapPin,
   Calendar,
   Sparkles,
-  Info
+  Info,
+  Star,
+  AlertOctagon
 } from 'lucide-react';
+import { useRealtimeEvents } from '@/lib/useRealtimeEvents';
 import { IncidentReport, ReportStatus } from '@/lib/types';
 
 function TrackContent() {
@@ -29,6 +32,60 @@ function TrackContent() {
   const [report, setReport] = useState<IncidentReport | null>(null);
   const [loading, setLoading] = useState(Boolean(initialId));
   const [error, setError] = useState('');
+  const [isOverdue, setIsOverdue] = useState(false);
+  const [escalateReason, setEscalateReason] = useState('');
+  const [escalating, setEscalating] = useState(false);
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackComment, setFeedbackComment] = useState('');
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
+
+  const computeOverdue = (rep: IncidentReport | null) =>
+    Boolean(
+      rep?.slaDueAt &&
+        !['Resolved', 'Closed', 'Rejected'].includes(rep.status) &&
+        new Date(rep.slaDueAt).getTime() < Date.now()
+    );
+
+  const handleEscalate = async () => {
+    if (!report) return;
+    setEscalating(true);
+    try {
+      const res = await fetch(`/api/reports/${encodeURIComponent(report.id)}/escalate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reason: escalateReason.trim() || 'Overdue SLA / Urgent citizen escalation request.'
+        })
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        setReport(json.data);
+        setIsOverdue(computeOverdue(json.data));
+        setEscalateReason('');
+      }
+    } finally {
+      setEscalating(false);
+    }
+  };
+
+  const handleFeedbackSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!report) return;
+    setSubmittingFeedback(true);
+    try {
+      const res = await fetch(`/api/reports/${encodeURIComponent(report.id)}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating: feedbackRating, comment: feedbackComment })
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        setReport(json.data);
+      }
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
 
   const fetchReport = async (idToFetch: string) => {
     const trimmed = idToFetch.trim();
@@ -43,17 +100,30 @@ function TrackContent() {
 
       if (data.success && data.data) {
         setReport(data.data);
+        setIsOverdue(computeOverdue(data.data));
       } else {
         setReport(null);
+        setIsOverdue(false);
         setError(data.error || `No report found with reference ID "${trimmed}".`);
       }
     } catch {
       setError('Network error while searching for report.');
       setReport(null);
+      setIsOverdue(false);
     } finally {
       setLoading(false);
     }
   };
+
+  useRealtimeEvents((evt) => {
+    if (
+      report &&
+      (evt.type === 'report:updated' || evt.type === 'report:escalated') &&
+      evt.payload?.id === report.id
+    ) {
+      fetchReport(report.id);
+    }
+  });
 
   useEffect(() => {
     if (!initialId.trim()) return;
@@ -65,15 +135,18 @@ function TrackContent() {
         if (!active) return;
         if (data.success && data.data) {
           setReport(data.data);
+          setIsOverdue(computeOverdue(data.data));
           setError('');
         } else {
           setReport(null);
+          setIsOverdue(false);
           setError(data.error || `No report found with reference ID "${initialId.trim()}".`);
         }
       } catch {
         if (active) {
           setError('Network error while searching for report.');
           setReport(null);
+          setIsOverdue(false);
         }
       } finally {
         if (active) setLoading(false);
@@ -92,9 +165,11 @@ function TrackContent() {
   const statusSteps: ReportStatus[] = [
     'Submitted',
     'Under Review',
+    'Verified',
     'Assigned',
     'In Progress',
-    'Resolved'
+    'Resolved',
+    'Closed'
   ];
 
   const getStepIndex = (status: ReportStatus) => {
@@ -229,7 +304,7 @@ function TrackContent() {
                 <span className="text-xs font-bold text-slate-500 block mb-4">
                   Resolution Progress Workflow:
                 </span>
-                <div className="grid grid-cols-5 gap-2 text-center text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-7 gap-2 text-center text-xs">
                   {statusSteps.map((step, idx) => {
                     const isDone = currentStepIndex >= idx;
                     const isCurrent = currentStepIndex === idx;
@@ -301,6 +376,96 @@ function TrackContent() {
                   </p>
                 )}
               </div>
+
+              {/* SLA Deadline & Smart Escalation */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <strong className="text-slate-900 dark:text-white block">
+                      SLA Deadline &amp; Escalation Status
+                    </strong>
+                    <span className="text-slate-500">
+                      Target Resolution: {report.slaDueAt ? new Date(report.slaDueAt).toLocaleString() : 'Standard 48h SLA'}
+                    </span>
+                  </div>
+                  {report.escalated ? (
+                    <span className="bg-red-600 text-white font-bold px-3 py-1 rounded-full">
+                      Escalated to {report.escalatedTo || 'Supervisor'}
+                    </span>
+                  ) : isOverdue ? (
+                    <span className="bg-amber-500 text-slate-950 font-black px-3 py-1 rounded-full flex items-center gap-1">
+                      <AlertOctagon className="w-3.5 h-3.5" /> Overdue SLA
+                    </span>
+                  ) : (
+                    <span className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold px-3 py-1 rounded-full">
+                      Within SLA Window
+                    </span>
+                  )}
+                </div>
+
+                {!report.escalated && !['Resolved', 'Closed'].includes(report.status) && (
+                  <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={escalateReason}
+                      onChange={(e) => setEscalateReason(e.target.value)}
+                      placeholder="Optional escalation note for supervisor..."
+                      className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleEscalate}
+                      disabled={escalating}
+                      className="bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2 rounded-xl"
+                    >
+                      {escalating ? 'Escalating...' : 'Escalate to Supervisor'}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Citizen Feedback */}
+              {(report.status === 'Resolved' || report.status === 'Closed') && (
+                <div className="p-4 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-3 text-xs">
+                  <strong className="text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Star className="w-4 h-4 text-amber-500" />
+                    Citizen Resolution Feedback
+                  </strong>
+                  {report.citizenFeedback ? (
+                    <p className="text-slate-700 dark:text-slate-300">
+                      Rated <strong>{report.citizenFeedback.rating}/5</strong> — &ldquo;{report.citizenFeedback.comment}&rdquo;
+                    </p>
+                  ) : (
+                    <form onSubmit={handleFeedbackSubmit} className="flex flex-col sm:flex-row gap-2">
+                      <select
+                        value={feedbackRating}
+                        onChange={(e) => setFeedbackRating(Number(e.target.value))}
+                        className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2"
+                      >
+                        <option value={5}>5 ★ Excellent</option>
+                        <option value={4}>4 ★ Good</option>
+                        <option value={3}>3 ★ Satisfactory</option>
+                        <option value={2}>2 ★ Needs Follow-up</option>
+                        <option value={1}>1 ★ Unresolved</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={feedbackComment}
+                        onChange={(e) => setFeedbackComment(e.target.value)}
+                        placeholder="Share feedback on repair quality..."
+                        className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2"
+                      />
+                      <button
+                        type="submit"
+                        disabled={submittingFeedback}
+                        className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2 rounded-xl"
+                      >
+                        {submittingFeedback ? 'Saving...' : 'Submit Feedback'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* USP #7: PROOF OF RESOLUTION (When Resolved) */}

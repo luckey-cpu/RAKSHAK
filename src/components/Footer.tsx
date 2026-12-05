@@ -115,19 +115,28 @@ export default function Footer() {
             </h4>
             <ul className="space-y-2 text-slate-300">
               <li>
-                <Link href="/directory" className="hover:text-white transition">Verified Helpline Directory (14 Categories)</Link>
+                <Link href="/voice-assistant" className="hover:text-white transition">AI Emergency Voice Assistant</Link>
               </li>
               <li>
-                <Link href="/public-services" className="hover:text-white transition">Government Portals (CPGRAMS, Swachhata)</Link>
+                <Link href="/nearby" className="hover:text-white transition">Nearby Hospitals, Police &amp; Fire</Link>
               </li>
               <li>
-                <Link href="/offline" className="hover:text-white transition">Low-Network / Offline Mode</Link>
+                <Link href="/alerts" className="hover:text-white transition">Smart Disaster Alert System</Link>
               </li>
               <li>
-                <Link href="/civic-report?voice=true" className="hover:text-white transition">Bolkar Batao Voice Input</Link>
+                <Link href="/sos" className="hover:text-white transition">Family SOS &amp; Trusted Contacts</Link>
               </li>
               <li>
-                <Link href="/admin" className="hover:text-white transition">Admin Portal (Smart Priority Queue)</Link>
+                <Link href="/volunteer" className="hover:text-white transition">Volunteer &amp; Rescue Coordination</Link>
+              </li>
+              <li>
+                <Link href="/analytics" className="hover:text-white transition">Risk Heatmap &amp; Analytics</Link>
+              </li>
+              <li>
+                <Link href="/command-center" className="hover:text-white transition">Live Emergency Command Center</Link>
+              </li>
+              <li>
+                <Link href="/about" className="hover:text-white transition">About RAKSHAK 2.0</Link>
               </li>
             </ul>
           </div>

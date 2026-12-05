@@ -1,0 +1,345 @@
+{
+  "users": [
+    {
+      "id": "usr-admin-1",
+      "name": "Rajesh Sharma (Nodal Officer)",
+      "email": "admin@rakshak.gov.in",
+      "passwordHash": "1a6406e649f07a205c414579ba86dafc:677bf9e3baf69eeb511449057330fe4a66d129cb4d6300de7b1d5b7523145fa1",
+      "phone": "+91-9829000112",
+      "city": "Jaipur",
+      "role": "admin",
+      "verified": true,
+      "createdAt": "2026-10-01T08:00:00Z"
+    },
+    {
+      "id": "usr-coord-1",
+      "name": "Pooja Verma (Response Coordinator)",
+      "email": "coordinator@rakshak.gov.in",
+      "passwordHash": "dd79a59adda244dfe740b00abdeb5fdb:cacf1b30e700af6e5dd9e467bf6b9824633af5e235ab00c9612c2a3f3d353022",
+      "phone": "+91-9829000108",
+      "city": "Jaipur",
+      "role": "coordinator",
+      "verified": true,
+      "createdAt": "2026-10-01T08:00:00Z"
+    },
+    {
+      "id": "usr-vol-1",
+      "name": "Aarav Rathore (Civil Defence Volunteer)",
+      "email": "volunteer@rakshak.gov.in",
+      "passwordHash": "694eb3ab3eeae5b77fffc22124f3af89:e2f24e115d906965d8351dfe466793402828b82fc5589aa431c0ac9ec9a0dd78",
+      "phone": "+91-9829000199",
+      "city": "Jaipur",
+      "role": "volunteer",
+      "verified": true,
+      "createdAt": "2026-10-05T09:00:00Z"
+    },
+    {
+      "id": "usr-cit-1",
+      "name": "Ananya Sharma (Citizen)",
+      "email": "citizen@rakshak.in",
+      "passwordHash": "1ae291e4cc50486c9b61942a71e3755c:04117a1bf7519ffdf0ddfd29be0610c0616c3ef8c4497d90e69d48e8c43a4d5d",
+      "phone": "+91-9829011122",
+      "city": "Jaipur",
+      "role": "citizen",
+      "verified": true,
+      "createdAt": "2026-10-10T10:00:00Z"
+    }
+  ],
+  "trustedContacts": [
+    {
+      "id": "tc-1",
+      "userId": "usr-cit-1",
+      "name": "Ramesh Sharma (Father)",
+      "phone": "+91-9829055001",
+      "relationship": "Parent",
+      "notifyBySms": true,
+      "notifyByWhatsapp": true,
+      "createdAt": "2026-10-10T10:30:00Z"
+    },
+    {
+      "id": "tc-2",
+      "userId": "usr-cit-1",
+      "name": "Kavita Sharma (Sister)",
+      "phone": "+91-9829055002",
+      "relationship": "Sibling",
+      "notifyBySms": true,
+      "notifyByWhatsapp": true,
+      "createdAt": "2026-10-10T10:35:00Z"
+    }
+  ],
+  "sosAlerts": [],
+  "volunteers": [
+    {
+      "id": "vol-1",
+      "userId": "usr-vol-1",
+      "name": "Aarav Rathore",
+      "phone": "+91-9829000199",
+      "email": "volunteer@rakshak.gov.in",
+      "city": "Jaipur",
+      "organization": "Rajasthan Civil Defence Corps (Verified)",
+      "verifiedOrg": true,
+      "skills": [
+        "First Aid & CPR",
+        "Traffic Crowd Support",
+        "Flood Relief"
+      ],
+      "resources": [
+        "First Aid Kit",
+        "Two-Wheeler",
+        "Reflective Jackets"
+      ],
+      "availability": "available",
+      "trainedForHazard": true,
+      "createdAt": "2026-10-05T09:00:00Z"
+    },
+    {
+      "id": "vol-2",
+      "name": "Dr. Neha Kulkarni",
+      "phone": "+91-9820112233",
+      "email": "neha.k@redcross-demo.org",
+      "city": "Mumbai",
+      "organization": "Indian Red Cross Society — West Chapter",
+      "verifiedOrg": true,
+      "skills": [
+        "Emergency Trauma Care",
+        "Triage Support",
+        "Multilingual Outreach"
+      ],
+      "resources": [
+        "Trauma Kit",
+        "ORS & Water Packs"
+      ],
+      "availability": "available",
+      "trainedForHazard": true,
+      "createdAt": "2026-10-08T11:00:00Z"
+    },
+    {
+      "id": "vol-3",
+      "name": "Kabir Malhotra",
+      "phone": "+91-9811223344",
+      "email": "kabir.m@communityhelp.in",
+      "city": "New Delhi",
+      "organization": "Delhi Neighbourhood Relief Network",
+      "verifiedOrg": false,
+      "skills": [
+        "Water & Food Distribution",
+        "Shelter Coordination"
+      ],
+      "resources": [
+        "Hatchback Car",
+        "Portable Power Banks"
+      ],
+      "availability": "on_duty",
+      "trainedForHazard": false,
+      "createdAt": "2026-10-12T12:00:00Z"
+    }
+  ],
+  "rescueTasks": [
+    {
+      "id": "tsk-1",
+      "title": "Distribute ORS & drinking water at Mansarovar Sector 5 Relief Hall",
+      "description": "Coordinate clean water packets and assist senior citizens arriving at the relief shelter.",
+      "category": "Shelter & Relief Support",
+      "city": "Jaipur",
+      "address": "Sector 5 Community Centre, Mansarovar, Jaipur",
+      "riskLevel": "low",
+      "status": "Open",
+      "requiredSkills": [
+        "Shelter Coordination",
+        "First Aid & CPR"
+      ],
+      "createdAt": "2026-12-05T07:00:00Z",
+      "updatedAt": "2026-12-05T07:00:00Z"
+    },
+    {
+      "id": "tsk-2",
+      "title": "Assist municipal traffic barricading around Durgapura waterlogged underpass",
+      "description": "Trained civil defence volunteer support to guide commuters away from submerged lanes (safe perimeter only).",
+      "category": "Safe Perimeter Guidance",
+      "city": "Jaipur",
+      "address": "Durgapura Flyover Slip Road, Jaipur",
+      "riskLevel": "medium",
+      "status": "Assigned",
+      "assignedVolunteerId": "vol-1",
+      "assignedVolunteerName": "Aarav Rathore",
+      "assignedBy": "Pooja Verma (Response Coordinator)",
+      "requiredSkills": [
+        "Traffic Crowd Support"
+      ],
+      "createdAt": "2026-12-05T08:00:00Z",
+      "updatedAt": "2026-12-05T08:30:00Z"
+    },
+    {
+      "id": "tsk-3",
+      "title": "RESTRICTED: Live 440V wire isolation & transformer repair (C-Scheme)",
+      "description": "Restricted strictly to certified JVVNL electrical line crew & trained emergency teams. Untrained volunteers must NOT enter.",
+      "category": "Electrical Hazard Response",
+      "city": "Jaipur",
+      "address": "Subhash Marg Junction, C-Scheme, Jaipur",
+      "riskLevel": "high_restricted",
+      "status": "Open",
+      "requiredSkills": [
+        "Certified Electrical / Hazard Unit"
+      ],
+      "createdAt": "2026-12-05T08:45:00Z",
+      "updatedAt": "2026-12-05T08:45:00Z"
+    }
+  ],
+  "disasterAlerts": [
+    {
+      "id": "alt-imd-rain-jpr",
+      "type": "heavy_rain",
+      "severity": "warning",
+      "title": "Orange Alert: Intense Monsoon Squall & Urban Waterlogging Risk",
+      "description": "Isolated heavy rainfall (64.5–115.5 mm) accompanied by gusty winds (40–50 kmph) forecast across Jaipur and East Rajasthan divisions over the next 24 hours.",
+      "affectedAreas": [
+        "Mansarovar",
+        "Malviya Nagar",
+        "Sanganer",
+        "Durgapura Low-Lying Underpasses"
+      ],
+      "city": "Jaipur",
+      "state": "Rajasthan",
+      "sourceName": "India Meteorological Department (IMD) — Jaipur Centre (Reference Feed)",
+      "issuedAt": "2026-12-05T08:30:00Z",
+      "expiresAt": "2026-12-06T20:30:00Z",
+      "guidance": [
+        "Avoid submerged road underpasses and low-lying culverts where water depth exceeds 15 cm.",
+        "Stay clear of leaning streetlights, transformers, and dangling overhead cables.",
+        "Keep emergency power banks charged and store essential medicines in waterproof pouches.",
+        "Dial 1078 (NDRF) or 112 immediately if trapped by rising water."
+      ],
+      "shelters": [
+        {
+          "name": "Mansarovar Sector 5 Community Relief Hall",
+          "address": "Madhyam Marg, Sector 5, Mansarovar, Jaipur",
+          "capacity": "180 Persons (Water & First Aid)",
+          "lat": 26.8511,
+          "lng": 75.7712
+        },
+        {
+          "name": "JLN Marg Govt Polytechnic Relief Camp",
+          "address": "Near Gandhi Nagar, JLN Marg, Jaipur",
+          "capacity": "250 Persons (Medical Desk)",
+          "lat": 26.8812,
+          "lng": 75.8124
+        }
+      ],
+      "active": true,
+      "isSampleReference": true
+    },
+    {
+      "id": "alt-ndma-heat-del",
+      "type": "heatwave",
+      "severity": "watch",
+      "title": "Heatwave Advisory: Extreme Afternoon Thermal Stress (43°C–45°C)",
+      "description": "High daytime temperatures expected across Delhi NCR. Outdoor workers, senior citizens, and children advised to avoid direct sun exposure between 12:00 PM and 4:00 PM.",
+      "affectedAreas": [
+        "Connaught Place",
+        "Karol Bagh",
+        "Rohini",
+        "East Delhi Industrial Belt"
+      ],
+      "city": "New Delhi",
+      "state": "Delhi",
+      "sourceName": "NDMA & IMD Regional Met Centre New Delhi (Reference Feed)",
+      "issuedAt": "2026-12-04T06:00:00Z",
+      "expiresAt": "2026-12-07T18:00:00Z",
+      "guidance": [
+        "Drink ORS, buttermilk, or clean water frequently even when not thirsty.",
+        "Never leave children, elderly persons, or pets inside parked vehicles.",
+        "Seek immediate 108 medical help if experiencing dizziness, hot dry skin, or confusion (heatstroke signs)."
+      ],
+      "shelters": [
+        {
+          "name": "NDMC Cooling Shelter — Palika Kendra Annexe",
+          "address": "Sansad Marg, Connaught Place, New Delhi",
+          "capacity": "120 Persons (ORS & Mist Fans)",
+          "lat": 28.6275,
+          "lng": 77.2149
+        }
+      ],
+      "active": true,
+      "isSampleReference": true
+    },
+    {
+      "id": "alt-cwc-flood-mum",
+      "type": "flood",
+      "severity": "emergency",
+      "title": "High Tide + Heavy Rain Coastal Flood Watch (Mithi River Basin)",
+      "description": "Coinciding 4.4m high tide with intense coastal showers increases flood risk in Bandra East, Kurla, and low-lying western suburbs.",
+      "affectedAreas": [
+        "Bandra West",
+        "Bandra Kurla Complex",
+        "Sion",
+        "Dadar TT"
+      ],
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "sourceName": "BMC Disaster Management & CWC Flood Bulletins (Reference Feed)",
+      "issuedAt": "2026-12-05T05:15:00Z",
+      "expiresAt": "2026-12-06T12:00:00Z",
+      "guidance": [
+        "Check BMC waterlogging status before commuting along SV Road or Western Express Highway.",
+        "Switch off ground-floor main breakers if water approaches electrical sockets.",
+        "Contact BMC Helpline 1916 or National Emergency 112 for evacuation support."
+      ],
+      "shelters": [
+        {
+          "name": "Bandra West Municipal School Emergency Shelter",
+          "address": "Pali Hill Road, Bandra West, Mumbai",
+          "capacity": "220 Persons",
+          "lat": 19.0621,
+          "lng": 72.8289
+        }
+      ],
+      "active": true,
+      "isSampleReference": true
+    },
+    {
+      "id": "alt-hist-storm-blr",
+      "type": "severe_weather",
+      "severity": "advisory",
+      "title": "Archived Advisory: Evening Thunderstorm & Tree-Fall Alert",
+      "description": "Previously issued squall warning for Bengaluru urban zones; municipal forestry teams cleared 11 fallen branches.",
+      "affectedAreas": [
+        "Indiranagar",
+        "Koramangala",
+        "Jayanagar"
+      ],
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "sourceName": "KSNDMC Karnataka Disaster Centre (Historical Reference)",
+      "issuedAt": "2026-11-28T11:00:00Z",
+      "expiresAt": "2026-11-29T06:00:00Z",
+      "guidance": [
+        "Avoid parking under old avenue trees during gusty squalls.",
+        "Report snapped power lines to BESCOM 1912."
+      ],
+      "shelters": [],
+      "active": false,
+      "isSampleReference": true
+    }
+  ],
+  "notifications": [
+    {
+      "id": "not-1",
+      "targetRole": "all",
+      "title": "IMD Orange Alert Active for Jaipur Division",
+      "message": "Heavy rain & urban waterlogging advisory issued. Avoid submerged underpasses.",
+      "severity": "warning",
+      "read": false,
+      "createdAt": "2026-12-05T08:30:00Z"
+    },
+    {
+      "id": "not-2",
+      "targetRole": "admin",
+      "reportId": "RAK-2026-91042",
+      "title": "Escalated Critical Hazard: C-Scheme Live Wire",
+      "message": "Report RAK-2026-91042 requires ongoing JVVNL feeder verification.",
+      "severity": "critical",
+      "read": false,
+      "createdAt": "2026-12-05T08:15:00Z"
+    }
+  ]
+}

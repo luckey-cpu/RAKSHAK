@@ -1,132 +1,111 @@
-# 🛡️ RAKSHAK (रक्षक)
+# 🛡️ RAKSHAK 2.0 (रक्षक)
 ### *"Har Mushkil Mein, Aapke Saath."*
 
-> **A Complete Indian Public Assistance, Civic Grievance, and Emergency-Support Platform**
+> **AI-Powered Smart Public Safety, Emergency Response, and Civic Assistance Platform for India**
 
 ---
 
 ## 🇮🇳 Vision & Brand
-**RAKSHAK** is a unified public assistance platform built to serve citizens across all States and Union Territories of India. Designed specifically for stressful situations, RAKSHAK bridges the gap between citizens, emergency responders, and municipal civic bodies through accessible typography, dark navy and emergency-red aesthetics, Indian tricolor accents, voice reporting, and verified helplines.
+**RAKSHAK 2.0** is a unified public safety, emergency support, and civic grievance platform built for citizens, volunteers, response coordinators, and municipal administrators across India. Designed for high-stress situations, RAKSHAK pairs dark-navy/emergency-red accessibility-first UI with multilingual voice AI, interactive OpenStreetMap geospatial views, real-time SSE updates, and verified national helplines.
 
-- **Name:** RAKSHAK (रक्षक)
+- **Name:** RAKSHAK 2.0 (रक्षक)
 - **Tagline:** *"Har Mushkil Mein, Aapke Saath."* (हर मुश्किल में, आपके साथ।)
-- **Language Support:** English, Hindi (हिंदी), and Hinglish with extensible regional localization.
-- **Accessibility:** High Contrast Mode toggle, Dynamic Font Sizing (A / A+ / A++), and Family Assist workflows.
+- **Language Support:** English, Hindi (हिंदी), and Hinglish
+- **Accessibility:** High Contrast Mode toggle, Dynamic Font Sizing (`A` / `A+` / `A++`), and Family Assist workflows
 
 ---
 
-## 🌟 7 Unique Selling Propositions (USPs) Built & Functional
+## 🌟 Core & RAKSHAK 2.0 Capabilities
 
-### 1. 🎙️ Bolkar Batao — Voice-Based Reporting
-- **Voice-first UX:** Designed for citizens who struggle with typing or reading in stressful moments.
-- **Multi-lingual NLP:** Users speak naturally in Hindi, English, or Hinglish (e.g., *"Mansarovar mein road par bada gaddha hai"*).
-- **Auto-Extraction:** Automatically parses the speech transcript into category (`Potholes & Damaged Roads`), detected location (`Mansarovar`), and problem description with a single click.
+### 1. 🎙️ AI Emergency Voice Assistant (`/voice-assistant` & `Bolkar Batao`)
+- **Multilingual Speech-to-Text:** Supports Hindi, English, and Hinglish (`hi-IN` / `en-IN` Web Speech API with text fallback).
+- **Structured Extraction:** Calls `/api/voice-parse` (Gemini-assisted when `GEMINI_API_KEY` is set, with deterministic multilingual fallback) to extract incident type (`civic` / `accident`), category, urgency, city, address, and title.
+- **Human-in-the-Loop Safety:** Users review, edit, and confirm every extracted field before submission. AI never independently dispatches emergency responders.
 
-### 2. 💡 Smart Complaint Assistant
-- **Live Guidance:** Inspects problem descriptions in real-time as the citizen types.
-- **Category Advice:** Suggests the correct municipal ward category if mismatched.
-- **Completeness Checklist:** Evaluates whether descriptions (min 15 chars), street landmarks, photo evidence, and contact numbers are provided.
-- **Quality Score Gauge:** Ranks report completeness from 0% to 100% before submission to ensure field engineers can locate the issue immediately.
+### 2. 🚨 Live Emergency Command Center (`/command-center` & `/admin`)
+- **7-Stage Incident Lifecycle:** `Submitted` → `Under Review` → `Verified` → `Assigned` → `In Progress` → `Resolved` → `Closed` (plus `Rejected`).
+- **Role-Protected Operations:** Restricted to authenticated `admin` and `coordinator` sessions (`HttpOnly` HMAC-SHA256 signed cookies).
+- **Interactive Incident Map:** Geolocated incidents plotted on OpenStreetMap via Leaflet (`LeafletMap.tsx`).
+- **Real-Time Stream:** Live Server-Sent Events (`/api/events`) push new reports, status updates, and escalations to operators.
 
-### 3. 📵 Low-Network / Offline Mode
-- **Zero-Data Resilience:** Keeps critical emergency contact numbers (112, 108, 101, 1091, 1912, 1033) cached locally in browser memory for direct cell dialing even without mobile data.
-- **Local Storage Drafts:** Citizens can prepare draft reports without internet connectivity.
-- **Pending Sync Status:** Displays a clear yellow `Pending Sync` status badge on offline reports with automatic and manual one-click sync to the backend once connectivity is restored.
+### 3. 📊 AI-Powered Risk Heatmap & Analytics (`/analytics`)
+- **Geographic Risk Density:** Interactive Leaflet circle/density overlays for road accidents, critical hazards, and repeated civic hotspots.
+- **Filters & Trends:** Filter by category and `daily` / `weekly` / `monthly` timeframes.
+- **Transparent Labeling:** Clearly distinguishes submitted incidents from demonstration seed hotspots, with an explicit notice that historical density does not predict future emergencies.
 
-### 4. 🗺️ Community Issue Map
-- **Neighbourhood Clustering:** Groups multiple reports about the same pothole, overflowing bin, or open drain in a neighbourhood (e.g., Mansarovar & C-Scheme Jaipur, Connaught Place New Delhi, Bandra Mumbai) into a unified issue cluster.
-- **Citizen Upvotes:** Citizens can click **"+1 I Also Face This Issue"** to demonstrate widespread community impact, helping municipal authorities allocate resources to the most urgent hotspots first.
+### 4. 🌊 Smart Disaster Alert System (`/alerts`)
+- **Multi-Hazard Bulletins:** Flood, Heavy Rainfall, Heatwave, Cyclone, and Severe Weather alerts with severity levels (`advisory`, `watch`, `warning`, `emergency`).
+- **Verified Attribution & Shelters:** Displays source agency, issued/expiry timestamps, preparedness checklists, and relief shelter locations.
+- **Live Broadcast:** Authorized coordinators/admins can publish new alerts (`POST /api/alerts`) pushed in real time via SSE.
 
-### 5. 👨‍👩‍👧‍👦 Accessibility & Family Assist
-- **Human-Centred Inclusion:** Instant toggles for **High Contrast Mode** and **Large Font Scales**.
-- **Report for Someone Else:** Guided workflow enabling family members to file grievances on behalf of elderly parents, bedridden relatives, or differently-abled citizens, capturing beneficiary names, contact numbers, and special needs (e.g., wheelchair assistance).
+### 5. 🆘 Family SOS & Trusted Contacts (`/sos`)
+- **Trusted Circle:** Add and manage trusted emergency contacts (`/api/contacts`).
+- **Consent-First Location Sharing:** Explicit consent confirmation is required before triggering an SOS or attaching GPS coordinates (`/api/sos`).
+- **Prominent 112 Access & Delivery Log:** Keeps India's unified 112 dialer prominent and provides WhatsApp/SMS share links with delivery status tracking.
 
-### 6. ⚡ Smart Priority Queue (Admin Console)
-- **Rule-Based Triage:** Automatically scores incoming complaints on a 0–100 urgency scale.
-- **Hazard Elevation:** Automatically elevates live electrical hazards, active road collisions, and uncovered manholes (Scores: 85–100) above routine streetlight or sanitation complaints.
-- **Operator Sorting:** Allows staff to sort the queue by priority score or chronological submission time.
+### 6. 🤝 Volunteer & Rescue Coordination (`/volunteer`)
+- **Volunteer Profiles & Inventory:** Register citizen volunteers with skills, resources, verified organizations, and availability (`available`, `on_duty`, `unavailable`).
+- **Coordinator-Only Task Assignment:** Only `coordinator` or `admin` roles can assign tasks (`/api/tasks`), with backend safety guardrails preventing untrained volunteers from being assigned to `high_restricted` hazard tasks.
 
-### 7. 📸 Proof of Resolution
-- **Public Trust & Accountability:** Goes beyond a simple green "Resolved" label.
-- **Side-by-Side Visuals:** Displays authentic **Before & After photographs** on the public tracking page alongside official engineer resolution notes and timestamps (e.g., Ward 42 asphalt patch work on Mansarovar Madhyam Marg).
+### 7. ⏱️ Smart Complaint Escalation & Proof of Resolution (`/track`)
+- **7-Stage Visual Stepper:** Live lookup by Reference ID (`RAK-2026-XXXXX`).
+- **SLA & Overdue Alerts:** Tracks urgency-based SLA deadlines (`4h` critical, `24h` high, `48h` medium, `72h` low) and lets citizens escalate overdue/urgent cases to supervisors (`/api/reports/[id]/escalate`).
+- **Before & After Proof + Citizen Feedback:** Side-by-side resolution photos, official remarks, immutable audit history, and 1–5 star citizen feedback (`/api/reports/[id]/feedback`).
+
+### 8. 🏥 Nearby Emergency Assistance (`/nearby`, `/medical`, `/police`, `/fire`)
+- **Interactive Facility Locator:** Leaflet + OpenStreetMap view of verified Government Apex Hospitals, District Hospitals, 108 Ambulance Hubs, Police Stations, Fire Stations, and Relief Shelters.
+- **Distance & Navigation:** Optional GPS-based Haversine distance sorting and direct OpenStreetMap turn-by-turn navigation links.
+
+### 9. 🗺️ Community Issue Map, Offline Mode & Smart Assistant
+- **Community Map (`/community-map`):** Interactive Leaflet hotspot clusters with `+1 I Also Face This Issue` upvotes (`/api/community`).
+- **Low-Network / Offline Mode (`/offline`):** LocalStorage draft queuing, `Pending Sync` badges, one-click sync when online, and cached emergency numbers.
+- **Smart Complaint Assistant & AI Chatbot:** Live completeness gauge on `/civic-report`, Family Assist reporting for elderly/vulnerable citizens, and floating multilingual chatbot widget (`/api/chat`).
 
 ---
 
-## 🚀 Key Functional Modules
+## 📱 Pages & Routes Overview
 
-1. **Home Dashboard (`/`):**
-   - Prominent, pulsing Call 112 emergency button with confirmation safeguards.
-   - Universal search bar supporting service categories, emergency numbers, and reference IDs (`RAK-2026-XXXXX`).
-   - 6 Quick-Access Cards: Emergency Services, Civic Grievances, Accident Reports, Hospital Finder, Complaint Tracker, and RAKSHAK AI Assistant.
-   - Live verified helpline ticker: 112 (Unified), 108 (Ambulance), 101 (Fire), 1091 (Women), 1098 (Childline), 1912 (Electricity), 1033 (NHAI).
-
-2. **Emergency Guided Triage (`/emergency`):**
-   - Rapid triage assessment for Medical, Fire, Collision, Active Crime, Women in Distress, and Natural Disaster.
-   - CPR and first-aid protocols (cardiac arrest compressions, bleeding control, burn care).
-   - Clear disclosure that RAKSHAK facilitates guidance without claiming emergency vehicles are dispatched until official 112 dial is placed.
-
-3. **Verified Helpline Directory (`/directory`):**
-   - 14 verified categories across India (Police, Medical, Fire, Traffic, Women Safety, Childline, Disaster NDRF, Highway Breakdown, Electricity Faults, Water Supply, Municipal Grievances, Animal Rescue, Mental Health Tele-MANAS, Cyber Crime 1930).
-   - Sourced from Ministry of Home Affairs, Ministry of Health, NDMA, and State Departments.
-
-4. **Civic Complaints (`/civic-report`):**
-   - Multi-category support (Potholes, Streetlights, Garbage, Water Leaks, Blocked Drains, Open Manholes, Electricity Faults, Traffic Signals).
-   - Bolkar Batao voice integration, GPS coordinate capture, photo attachments with preview/removal, and unique Reference ID generation (`RAK-2026-XXXXX`).
-
-5. **Accident Reporting with Photos (`/accident-report`):**
-   - Dedicated bystander witness flow with high-visibility Call 112 banner.
-   - Bystander safety guidelines: *"Never put yourself in danger to take photographs."*
-   - Injury indicator, pre-submission review modal, and Indian Good Samaritan Law (Motor Vehicles Act § 134A) legal protection notice.
-
-6. **Ambulance & Hospital Finder (`/medical`):**
-   - Verified apex trauma centers (AIIMS New Delhi, Safdarjung, SMS Hospital Jaipur, Jaipuria Hospital, KEM Mumbai, Victoria Bengaluru).
-   - 24x7 Emergency Trauma Unit and Blood Bank verification indicators.
-   - Direct casualty desk phone numbers and Ambulance 108/102 dispatch links.
-
-7. **Complaint Tracking (`/track`):**
-   - Live lookup by Reference ID.
-   - 5-stage visual stepper: `Submitted` → `Under Review` → `Assigned` → `In Progress` → `Resolved`.
-   - Distinct RAKSHAK Internal Status vs Official Government Action Status.
-   - Proof of Resolution Before & After viewer and immutable audit history.
-
-8. **Public Service & Government Directory (`/public-services`):**
-   - Direct safe links to CPGRAMS, Swachhata-MoHUA, Parivahan Sewa, e-Hospital, UMANG, and DigiLocker with non-issuance disclaimers.
-
-9. **Protected Admin Dashboard (`/admin`):**
-   - Session authentication (`admin@rakshak.gov.in` / `RakshakAdmin@2026!`).
-   - Smart Priority Queue with rule-based ranking.
-   - Report management, municipal ward assignment, and Proof of Resolution photo uploader.
-   - Aggregate analytics and immutable system audit trail.
-
-10. **Floating RAKSHAK AI Chatbot:**
-    - Accessible everywhere via floating widget.
-    - Understands queries in English, Hindi, and Hinglish.
-    - Quick actions: Pre-fills civic forms, guides accident reporting, and triggers immediate Call 112 actions.
-    - Connects to Google Gemini API (`GEMINI_API_KEY`) with an intelligent scripted fallback.
+| Route | Purpose |
+| :--- | :--- |
+| `/` | Home / Landing Page with Call 112 CTA, search, core cards, 2.0 modules & Proof of Resolution |
+| `/dashboard` | Citizen Safety Dashboard (alerts, recent reports, notifications, quick launcher) |
+| `/voice-assistant` | AI Emergency Voice Assistant (Hindi, English, Hinglish) |
+| `/emergency` | Guided Emergency Triage & First-Aid / CPR Protocols |
+| `/nearby` | Nearby Hospitals, Police, Fire, Ambulance & Shelters (Leaflet Map + Distance) |
+| `/community-map` | Community Issue Clusters & Citizen Upvotes (Leaflet Map) |
+| `/track` | 7-Stage Complaint Tracker, SLA Escalation, Feedback & Proof of Resolution |
+| `/alerts` | Smart Disaster Alert System & Relief Shelters |
+| `/sos` | Family SOS & Trusted Contacts |
+| `/volunteer` | Volunteer Registration & Coordinator Task Board |
+| `/command-center` | Live Emergency Command Center (Admin & Coordinator) |
+| `/analytics` | Risk Heatmap & Daily/Weekly/Monthly Analytics |
+| `/login` | Multi-Role Sign In & Citizen/Volunteer Registration |
+| `/profile` | User Profile, Role Badge & Accessibility Preferences |
+| `/about` | About RAKSHAK 2.0, Safety Commitments & Privacy Architecture |
+| `/civic-report`, `/accident-report`, `/directory`, `/medical`, `/police`, `/fire`, `/public-services`, `/offline`, `/admin` | Preserved & integrated RAKSHAK 1.x routes |
 
 ---
 
 ## 🛠️ Tech Stack & Architecture
 
-- **Framework:** Next.js 16 (Turbopack, App Router, React 19)
-- **Language:** TypeScript 5
-- **Styling:** Tailwind CSS v4 with dark navy (`#070E1E`), emergency-red (`#DC2626`), and Indian tricolor accents
-- **Icons:** `lucide-react`
-- **Database:** Atomic, file-backed JSON store in `data/rakshak_store.json` with seed data, concurrent write locks, and priority calculation
-- **Storage:** Local upload handler in `/api/upload` validating MIME types (JPEG, PNG, WebP) and 5MB size limits
-- **Testing:** Node.js native test runner (`node --test tests/rakshak.test.mjs`)
+- **Frontend:** Next.js 16 (Turbopack, App Router, React 19), TypeScript 5, Tailwind CSS v4, `lucide-react`
+- **Maps:** Leaflet + OpenStreetMap (`src/components/LeafletMap.tsx`, `DynamicLeafletMap.tsx`)
+- **Backend:** Next.js Route Handlers (`src/app/api/**`) with IP rate limiting & input sanitization (`src/lib/security.ts`)
+- **Real-Time:** Server-Sent Events (`/api/events`, `src/lib/realtime.ts`, `src/lib/useRealtimeEvents.ts`)
+- **Database & Storage:** Supabase PostgreSQL (`@supabase/supabase-js`, `@supabase/ssr`) with optimized indexes, RLS policies, atomic RPCs, and Storage bucket (`supabase/migrations/`), plus automatic local JSON fallback (`data/rakshak_store.json`, `data/rakshak2_store.json`) when Supabase keys are not configured
+- **Testing:** Node.js native test runner (`npm test`)
 
 ---
 
 ## ⚙️ Setup & Running Locally
 
 ### 1. Prerequisites
-- Node.js v18+ (tested on Node v24.16.0)
+- Node.js v18+
 - npm v9+
 
 ### 2. Installation
 ```bash
-git clone <repo-url>
+git clone https://github.com/luckey-cpu/RAKSHAK.git
 cd RAKSHAK
 npm install
 ```
@@ -137,50 +116,42 @@ Copy `.env.example` to `.env.local`:
 cp .env.example .env.local
 ```
 
-| Variable | Description | Default / Requirement |
+| Variable | Description | Requirement |
 | :--- | :--- | :--- |
-| `GEMINI_API_KEY` | Optional: Google Gemini API key for AI Chatbot | If absent, uses built-in multi-lingual fallback |
-| `ADMIN_SECRET` | Secret token for admin sessions | `rakshak_super_secret_admin_token_2026` |
-| `NODE_ENV` | Application environment | `development` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase Project URL | Required for live Supabase DB |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase Publishable / Anon Key | Required for live Supabase DB |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase Secret / Service Role Key | Required for live Supabase DB (never prefix with `NEXT_PUBLIC_`) |
+| `ADMIN_SECRET` | Secret key for HMAC-SHA256 session signing | Recommended in production |
+| `GEMINI_API_KEY` | Optional Google Gemini API key | Falls back to built-in multilingual engine |
 | `NEXT_PUBLIC_APP_URL` | Base application URL | `http://localhost:3000` |
 
-### 4. Running the Development Server
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+### 4. Supabase Database Setup (Optional — Local Fallback Active by Default)
+Run the SQL files in order in your Supabase SQL Editor:
+1. `supabase/migrations/20261205000000_init_rakshak.sql`
+2. `supabase/migrations/20261206000000_rakshak_2_upgrade.sql`
+3. `supabase/seed.sql`
 
-### 5. Running Automated Tests
+### 5. Development, Testing & Production Build
 ```bash
-npm test
-```
-Runs the 7 automated unit and integration tests verifying:
-- Form validation & reference ID generation (`RAK-2026-XXXXX`)
-- Upload MIME security & size restrictions
-- Smart Priority Queue scoring algorithm
-- Multi-lingual Chatbot natural language triggers
-- Emergency helpline directory integrity
-- Proof of Resolution Before & After validation
-- Admin credential authentication
-
-### 6. Running Production Build
-```bash
-npm run build
-npm start
+npm run dev      # Start development server at http://localhost:3000
+npm test         # Run automated unit tests
+npm run lint     # Run ESLint checks
+npm run build    # Create production build
+npm start        # Start production server
 ```
 
 ---
 
-## 🔐 Admin Portal Credentials
-To access the protected Administrative Console at `/admin`:
-- **Email:** `admin@rakshak.gov.in`
-- **Password:** `RakshakAdmin@2026!`
+## 🔐 Demo Role Credentials (`/login` & `/command-center`)
+- **Administrator:** `admin@rakshak.gov.in` / `RakshakAdmin@2026!`
+- **Response Coordinator:** `coordinator@rakshak.gov.in` / `Coordinator@2026!`
+- **Volunteer:** `volunteer@rakshak.gov.in` / `Volunteer@2026!`
+- **Citizen:** `citizen@rakshak.in` / `Citizen@2026!`
 
 ---
 
 ## ⚖️ Legal, Dispatch & Good Samaritan Disclaimers
-
 1. **National Emergency Priority:** RAKSHAK prioritizes India's unified **112** helpline for all urgent emergencies. Never delay an emergency call to complete an online form.
-2. **Honest Dispatch Disclosure:** RAKSHAK does not fabricate live GPS ambulance locations, countdown timers, or pretend that police or fire crews have been dispatched without official state PCR telephone confirmation.
-3. **Good Samaritan Protection:** Under Section 134A of the Motor Vehicles (Amendment) Act 2019, citizens who provide assistance or report road accident victims are protected from civil or criminal liability and police harassment.
-4. **Platform Independence:** RAKSHAK is a public assistance and citizen enablement platform. It does not replace the State Police, Municipal Corporations, or issue official government identity documents.
+2. **Honest Dispatch Disclosure:** RAKSHAK does not fabricate live ambulance locations or claim responders have been dispatched without official confirmation. AI voice assistance prepares drafts for human review only.
+3. **Good Samaritan Protection:** Under Section 134A of the Motor Vehicles (Amendment) Act, citizens assisting road accident victims are protected from civil or criminal liability and police harassment.
+4. **Platform Independence:** RAKSHAK is a public assistance and citizen enablement platform and does not replace State Police, Municipal Corporations, or NDMA/IMD authorities.

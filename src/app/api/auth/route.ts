@@ -1,55 +1,97 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   ADMIN_COOKIE_NAME,
-  getAdminSessionFromRequest,
-  signAdminSession
+  getSessionFromRequest,
+  signSession
 } from '@/lib/auth';
-
-const ADMIN_CREDENTIALS = {
-  email: 'admin@rakshak.gov.in',
-  password: 'RakshakAdmin@2026!',
-  name: 'Rajesh Sharma (Nodal Officer)',
-  role: 'superadmin' as const
-};
+import {
+  authenticatePlatformUser,
+  registerPlatformUser
+} from '@/lib/rakshak2-store';
+import { checkRateLimit, getClientIdentifier, sanitizePhone, sanitizeText } from '@/lib/security';
 
 export async function POST(request: NextRequest) {
+  const clientIp = getClientIdentifier(request);
+  const limit = checkRateLimit(`auth:${clientIp}`, 25, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { success: false, error: 'Too many authentication attempts. Please wait a minute.' },
+      { status: 429 }
+    );
+  }
+
   try {
-    const { email, password } = await request.json();
+    const body = await request.json();
+    const mode = body.mode === 'register' ? 'register' : 'login';
+    const email = sanitizeText(body.email, 160).toLowerCase();
+    const password = typeof body.password === 'string' ? body.password : '';
 
-    if (
-      email?.trim().toLowerCase() === ADMIN_CREDENTIALS.email.toLowerCase() &&
-      password === ADMIN_CREDENTIALS.password
-    ) {
-      const user = {
-        name: ADMIN_CREDENTIALS.name,
-        email: ADMIN_CREDENTIALS.email,
-        role: ADMIN_CREDENTIALS.role
-      };
-      const signedToken = signAdminSession(user);
-
-      const response = NextResponse.json({
-        success: true,
-        message: 'Authentication successful',
-        user
-      });
-
-      response.cookies.set({
-        name: ADMIN_COOKIE_NAME,
-        value: signedToken,
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-        maxAge: 60 * 60 * 24
-      });
-
-      return response;
+    if (!email || !password) {
+      return NextResponse.json(
+        { success: false, error: 'Email and password are required.' },
+        { status: 400 }
+      );
     }
 
-    return NextResponse.json(
-      { success: false, error: 'Invalid email or password' },
-      { status: 401 }
-    );
+    let user;
+    if (mode === 'register') {
+      const name = sanitizeText(body.name, 120);
+      if (!name || password.length < 6) {
+        return NextResponse.json(
+          { success: false, error: 'Name and a password of at least 6 characters are required.' },
+          { status: 400 }
+        );
+      }
+      try {
+        user = registerPlatformUser({
+          name,
+          email,
+          password,
+          phone: sanitizePhone(body.phone),
+          city: sanitizeText(body.city, 80) || 'Jaipur',
+          role: body.role === 'volunteer' ? 'volunteer' : 'citizen'
+        });
+      } catch (regErr) {
+        return NextResponse.json(
+          { success: false, error: regErr instanceof Error ? regErr.message : 'Registration failed' },
+          { status: 409 }
+        );
+      }
+    } else {
+      user = authenticatePlatformUser(email, password);
+      if (!user) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid email or password' },
+          { status: 401 }
+        );
+      }
+    }
+
+    const signedToken = signSession({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      city: user.city
+    });
+
+    const response = NextResponse.json({
+      success: true,
+      message: mode === 'register' ? 'Account created & signed in' : 'Authentication successful',
+      user
+    });
+
+    response.cookies.set({
+      name: ADMIN_COOKIE_NAME,
+      value: signedToken,
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 60 * 60 * 24
+    });
+
+    return response;
   } catch (error) {
     console.error('API Auth error:', error);
     return NextResponse.json(
@@ -60,14 +102,16 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const session = getAdminSessionFromRequest(request);
+  const session = getSessionFromRequest(request);
   if (session) {
     return NextResponse.json({
       authenticated: true,
       user: {
+        id: session.id,
         name: session.name,
         email: session.email,
-        role: session.role
+        role: session.role,
+        city: session.city || 'Jaipur'
       }
     });
   }

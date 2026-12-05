@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminSessionFromRequest } from '@/lib/auth';
+import { getSessionFromRequest, hasRequiredRole } from '@/lib/auth';
 import { getAdminStats, getAuditLogs } from '@/lib/db';
 
 export async function GET(request: NextRequest) {
-  const session = getAdminSessionFromRequest(request);
-  if (!session) {
+  const session = getSessionFromRequest(request);
+  if (!hasRequiredRole(session, ['admin', 'coordinator'])) {
     return NextResponse.json(
       { success: false, error: 'Unauthorized: valid staff session required.' },
       { status: 401 }

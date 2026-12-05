@@ -28,14 +28,15 @@ export default function Navbar() {
 
   const navLinks = [
     { href: '/', label: t('navHome') },
-    { href: '/emergency', label: t('navEmergency') },
-    { href: '/directory', label: t('navDirectory') },
-    { href: '/civic-report', label: t('navCivic') },
-    { href: '/accident-report', label: t('navAccident') },
-    { href: '/medical', label: t('navMedical') },
+    { href: '/dashboard', label: 'Dashboard' },
+    { href: '/voice-assistant', label: 'Voice AI' },
+    { href: '/nearby', label: 'Nearby Help' },
+    { href: '/alerts', label: 'Alerts' },
+    { href: '/sos', label: 'Family SOS' },
+    { href: '/volunteer', label: 'Volunteers' },
     { href: '/community-map', label: t('navCommunityMap') },
-    { href: '/track', label: t('navTrack') },
-    { href: '/offline', label: t('navOffline') },
+    { href: '/analytics', label: 'Heatmap' },
+    { href: '/track', label: t('navTrack') }
   ];
 
   return (
@@ -172,13 +173,19 @@ export default function Navbar() {
             </nav>
 
             {/* Right side CTA & Admin */}
-            <div className="hidden lg:flex items-center gap-3">
+            <div className="hidden lg:flex items-center gap-2">
               <Link
-                href="/admin"
+                href="/command-center"
                 className="text-xs text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 flex items-center gap-1.5 transition"
               >
                 <UserCheck className="w-3.5 h-3.5 text-amber-400" />
-                <span>{t('navAdmin')}</span>
+                <span>Command</span>
+              </Link>
+              <Link
+                href="/login"
+                className="text-xs text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition"
+              >
+                Sign In
               </Link>
 
               <button

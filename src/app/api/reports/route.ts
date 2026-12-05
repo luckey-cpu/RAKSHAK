@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminSessionFromRequest } from '@/lib/auth';
+import { getSessionFromRequest, hasRequiredRole } from '@/lib/auth';
 import { getReportsPage, createIncidentReport, redactReportPII } from '@/lib/db';
+import { checkRateLimit, getClientIdentifier, isValidCoordinate, sanitizePhone, sanitizeText } from '@/lib/security';
 import { ReportType, ReportUrgency } from '@/lib/types';
 
 export async function GET(request: NextRequest) {
-  const isAdmin = Boolean(getAdminSessionFromRequest(request));
+  const session = getSessionFromRequest(request);
+  const isStaff = hasRequiredRole(session, ['admin', 'coordinator']);
 
   try {
     const { searchParams } = new URL(request.url);
@@ -23,7 +25,7 @@ export async function GET(request: NextRequest) {
       limit: Number.isFinite(limit) ? limit : undefined
     });
 
-    const safeReports = isAdmin ? reports : reports.map(redactReportPII);
+    const safeReports = isStaff ? reports : reports.map(redactReportPII);
 
     return NextResponse.json({
       success: true,
@@ -41,10 +43,24 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const clientIp = getClientIdentifier(request);
+  const limit = checkRateLimit(`reports-post:${clientIp}`, 20, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { success: false, error: 'Rate limit exceeded. Please wait before submitting another report.' },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = await request.json();
 
-    if (!body.title || !body.category || !body.description || !body.location?.address) {
+    const title = sanitizeText(body.title, 200);
+    const category = sanitizeText(body.category, 120);
+    const description = sanitizeText(body.description, 2500);
+    const address = sanitizeText(body.location?.address, 250);
+
+    if (!title || !category || !description || !address) {
       return NextResponse.json(
         {
           success: false,
@@ -59,26 +75,33 @@ export async function POST(request: NextRequest) {
       ? body.urgency
       : 'medium';
 
+    const sourceChannel = ['web', 'voice', 'offline', 'sos'].includes(body.sourceChannel)
+      ? body.sourceChannel
+      : 'web';
+
+    const hasValidCoords = isValidCoordinate(body.location?.lat, body.location?.lng);
+
     const newReport = await createIncidentReport({
       type,
-      category: String(body.category).trim(),
-      title: String(body.title).trim(),
-      description: String(body.description).trim(),
+      category,
+      title,
+      description,
       location: {
-        address: String(body.location.address).trim(),
-        landmark: body.location.landmark ? String(body.location.landmark).trim() : undefined,
-        city: body.location.city ? String(body.location.city).trim() : 'Jaipur',
-        state: body.location.state ? String(body.location.state).trim() : 'Rajasthan',
-        pincode: body.location.pincode ? String(body.location.pincode).trim() : undefined,
-        lat: typeof body.location.lat === 'number' ? body.location.lat : undefined,
-        lng: typeof body.location.lng === 'number' ? body.location.lng : undefined
+        address,
+        landmark: sanitizeText(body.location?.landmark, 180) || undefined,
+        city: sanitizeText(body.location?.city, 80) || 'Jaipur',
+        state: sanitizeText(body.location?.state, 80) || 'Rajasthan',
+        pincode: sanitizeText(body.location?.pincode, 12) || undefined,
+        lat: hasValidCoords ? body.location.lat : undefined,
+        lng: hasValidCoords ? body.location.lng : undefined
       },
       urgency,
-      photos: Array.isArray(body.photos) ? body.photos : [],
-      reporterName: body.reporterName ? String(body.reporterName).trim() : 'Citizen Reporter',
-      reporterPhone: body.reporterPhone ? String(body.reporterPhone).trim() : undefined,
-      reporterEmail: body.reporterEmail ? String(body.reporterEmail).trim() : undefined,
-      reportedFor: body.reportedFor
+      photos: Array.isArray(body.photos) ? body.photos.slice(0, 6) : [],
+      reporterName: sanitizeText(body.reporterName, 100) || 'Citizen Reporter',
+      reporterPhone: sanitizePhone(body.reporterPhone),
+      reporterEmail: sanitizeText(body.reporterEmail, 140) || undefined,
+      reportedFor: body.reportedFor,
+      sourceChannel
     });
 
     return NextResponse.json(

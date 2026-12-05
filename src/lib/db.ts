@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { getSupabaseAdmin } from './supabase/admin';
+import { emitRealtimeEvent } from './realtime';
 import {
   IncidentReport,
   CommunityIssue,
@@ -11,7 +12,8 @@ import {
   ReportStatus,
   OfficialGovStatus,
   FamilyAssistData,
-  ReportHistoryItem
+  ReportHistoryItem,
+  CitizenFeedback
 } from './types';
 
 interface DatabaseSchema {
@@ -25,11 +27,15 @@ export interface AdminStatsSummary {
   total: number;
   submitted: number;
   underReview: number;
+  verified: number;
   assigned: number;
   inProgress: number;
   resolved: number;
+  closed: number;
   critical: number;
   accidents: number;
+  overdue: number;
+  escalated: number;
   categoryCounts: Record<string, number>;
 }
 
@@ -43,6 +49,22 @@ export interface ReportFilterOptions {
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'rakshak_store.json');
+
+export function calculateSlaDueAt(urgency: ReportUrgency, baseDate = new Date()): string {
+  const hoursByUrgency: Record<ReportUrgency, number> = {
+    critical: 4,
+    high: 24,
+    medium: 48,
+    low: 72
+  };
+  return new Date(baseDate.getTime() + hoursByUrgency[urgency] * 3600 * 1000).toISOString();
+}
+
+export function isReportOverdue(report: Pick<IncidentReport, 'slaDueAt' | 'status'>): boolean {
+  if (!report.slaDueAt) return false;
+  if (['Resolved', 'Closed', 'Rejected'].includes(report.status)) return false;
+  return new Date(report.slaDueAt).getTime() < Date.now();
+}
 
 // Calculate rule-based priority score (0 - 100) for Smart Priority Queue USP
 export function calculatePriorityScore(
@@ -134,9 +156,17 @@ interface SupabaseReportRow {
   reported_for: FamilyAssistData | null;
   assigned_department: string | null;
   assigned_officer: string | null;
+  assigned_team?: string | null;
   resolution_note: string | null;
   resolution_photos: string[] | null;
   resolved_at: string | null;
+  sla_due_at?: string | null;
+  escalated?: boolean | null;
+  escalated_to?: string | null;
+  escalated_at?: string | null;
+  escalation_reason?: string | null;
+  citizen_feedback?: CitizenFeedback | null;
+  source_channel?: 'web' | 'voice' | 'offline' | 'sos' | null;
   upvotes: number;
   created_at: string;
   updated_at: string;
@@ -225,9 +255,17 @@ function mapSupabaseReport(row: SupabaseReportRow): IncidentReport {
     reportedFor: row.reported_for ?? undefined,
     assignedDepartment: row.assigned_department ?? undefined,
     assignedOfficer: row.assigned_officer ?? undefined,
+    assignedTeam: row.assigned_team ?? undefined,
     resolutionNote: row.resolution_note ?? undefined,
     resolutionPhotos: row.resolution_photos ?? undefined,
     resolvedAt: row.resolved_at ?? undefined,
+    slaDueAt: row.sla_due_at ?? calculateSlaDueAt(row.urgency, new Date(row.created_at)),
+    escalated: Boolean(row.escalated),
+    escalatedTo: row.escalated_to ?? undefined,
+    escalatedAt: row.escalated_at ?? undefined,
+    escalationReason: row.escalation_reason ?? undefined,
+    citizenFeedback: row.citizen_feedback ?? undefined,
+    sourceChannel: row.source_channel ?? 'web',
     upvotes: row.upvotes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -327,11 +365,14 @@ const initialSeedData: DatabaseSchema = {
         'Ward 42 repair team inspected the road on 14 Oct. Asphalt patch work and leveling completed. Inspected by JDA junior engineer.',
       resolutionPhotos: ['/sample-pothole-after.svg'],
       resolvedAt: '2026-10-14T16:30:00Z',
+      slaDueAt: '2026-10-13T09:15:00Z',
       reporterName: 'Sunil Mathur',
       reporterPhone: '+91-9829012345',
       upvotes: 14,
       assignedDepartment: 'Jaipur Development Authority (JDA) - Road Engineering Wing',
       assignedOfficer: 'Er. R. K. Meena',
+      assignedTeam: 'JDA Ward 42 Rapid Asphalt Unit',
+      sourceChannel: 'web',
       createdAt: '2026-10-12T09:15:00Z',
       updatedAt: '2026-10-14T16:30:00Z',
       history: [
@@ -388,11 +429,18 @@ const initialSeedData: DatabaseSchema = {
       status: 'In Progress',
       officialGovStatus: 'Forwarded to Local Civic Authority',
       photos: [],
+      slaDueAt: '2026-10-15T11:20:00Z',
+      escalated: true,
+      escalatedTo: 'Executive Engineer (JVVNL 1912 Emergency Feeder)',
+      escalatedAt: '2026-10-15T08:05:00Z',
+      escalationReason: 'High-voltage hazard near school corridor',
       reporterName: 'Anil Gupta',
       reporterPhone: '+91-9414098765',
       upvotes: 21,
       assignedDepartment: 'Jaipur Vidyut Vitran Nigam Ltd (JVVNL) Emergency Cell',
       assignedOfficer: 'Lineman Ashok Kumar',
+      assignedTeam: 'JVVNL C-Scheme Feeder Crew',
+      sourceChannel: 'voice',
       createdAt: '2026-10-15T07:20:00Z',
       updatedAt: '2026-10-15T08:10:00Z',
       history: [
@@ -434,13 +482,16 @@ const initialSeedData: DatabaseSchema = {
       },
       urgency: 'high',
       priorityScore: 82,
-      status: 'Under Review',
+      status: 'Verified',
       officialGovStatus: 'Ready for Dispatch / Verification',
       photos: [],
+      slaDueAt: '2026-10-16T08:45:00Z',
       reporterName: 'Vikas Choudhary',
       reporterPhone: '+91-9828011223',
       upvotes: 4,
       assignedDepartment: 'Traffic Police North Zone & Emergency Response Unit',
+      assignedTeam: 'Traffic PCR-14',
+      sourceChannel: 'web',
       createdAt: '2026-10-15T08:45:00Z',
       updatedAt: '2026-10-15T09:00:00Z',
       history: [
@@ -451,9 +502,9 @@ const initialSeedData: DatabaseSchema = {
           updatedBy: 'System'
         },
         {
-          status: 'Under Review',
+          status: 'Verified',
           timestamp: '2026-10-15T09:00:00Z',
-          note: 'Ambulance 108 dispatched from SMS Trauma base; traffic control notified for gravel clearance.',
+          note: 'Verified with bystander phone check; traffic control notified for gravel clearance.',
           updatedBy: 'Pooja Verma (Dispatcher)'
         }
       ]
@@ -479,6 +530,7 @@ const initialSeedData: DatabaseSchema = {
       status: 'Submitted',
       officialGovStatus: 'Stored on RAKSHAK (Citizen Record)',
       photos: [],
+      slaDueAt: '2026-10-15T13:10:00Z',
       reporterName: 'Meenakshi Jain',
       reporterPhone: '+91-9783055443',
       reportedFor: {
@@ -489,6 +541,7 @@ const initialSeedData: DatabaseSchema = {
         specialNeeds: 'Senior citizen walks daily on this street; cannot see uncovered ditch.'
       },
       upvotes: 18,
+      sourceChannel: 'web',
       createdAt: '2026-10-15T09:10:00Z',
       updatedAt: '2026-10-15T09:10:00Z',
       history: [
@@ -601,7 +654,7 @@ const initialSeedData: DatabaseSchema = {
   ]
 };
 
-function readLocalDb(): DatabaseSchema {
+export function readLocalDb(): DatabaseSchema {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -618,7 +671,7 @@ function readLocalDb(): DatabaseSchema {
   }
 }
 
-function writeLocalDb(data: DatabaseSchema): void {
+export function writeLocalDb(data: DatabaseSchema): void {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -721,7 +774,6 @@ export async function getReportById(id: string): Promise<IncidentReport | null> 
 
   const supabase = getSupabaseAdmin();
   if (supabase) {
-    // Exact normalized reference_id hits unique B-tree index in O(1)
     const { data, error } = await supabase
       .from('incident_reports')
       .select(REPORT_SELECT)
@@ -749,6 +801,7 @@ export async function createIncidentReport(
 ): Promise<IncidentReport> {
   const isVulnerable = !!(reportInput.reportedFor?.isReportingForSomeoneElse || reportInput.type === 'accident');
   const priorityScore = calculatePriorityScore(reportInput.category, reportInput.urgency, isVulnerable);
+  const slaDueAt = reportInput.slaDueAt || calculateSlaDueAt(reportInput.urgency);
 
   const supabase = getSupabaseAdmin();
   if (supabase) {
@@ -784,9 +837,24 @@ export async function createIncidentReport(
       }
 
       const created = data as unknown as SupabaseReportRow;
+      await supabase
+        .from('incident_reports')
+        .update({
+          sla_due_at: slaDueAt,
+          source_channel: reportInput.sourceChannel || 'web'
+        })
+        .eq('reference_id', created.reference_id);
+
       const hydrated = await getReportById(created.reference_id);
-      if (hydrated) return hydrated;
-      return mapSupabaseReport({ ...created, report_history: [] });
+      const finalReport = hydrated || mapSupabaseReport({ ...created, report_history: [] });
+      emitRealtimeEvent('report:created', {
+        id: finalReport.id,
+        title: finalReport.title,
+        category: finalReport.category,
+        urgency: finalReport.urgency,
+        city: finalReport.location.city
+      });
+      return finalReport;
     }
     throw new Error('Failed to generate unique reference ID');
   }
@@ -801,6 +869,9 @@ export async function createIncidentReport(
     priorityScore,
     status: 'Submitted',
     officialGovStatus: 'Stored on RAKSHAK (Citizen Record)',
+    slaDueAt,
+    escalated: false,
+    sourceChannel: reportInput.sourceChannel || 'web',
     upvotes: 1,
     createdAt: now,
     updatedAt: now,
@@ -822,7 +893,7 @@ export async function createIncidentReport(
     action: 'CREATE_REPORT',
     actor: reportInput.reporterName || 'Citizen',
     targetReportId: id,
-    details: `Filed ${newReport.type} report: ${newReport.category} at ${newReport.location.address}`
+    details: `Filed ${newReport.type} report (${newReport.sourceChannel}): ${newReport.category} at ${newReport.location.address}`
   });
 
   const matchingIssue = db.communityIssues.find(
@@ -855,6 +926,13 @@ export async function createIncidentReport(
   }
 
   writeLocalDb(db);
+  emitRealtimeEvent('report:created', {
+    id: newReport.id,
+    title: newReport.title,
+    category: newReport.category,
+    urgency: newReport.urgency,
+    city: newReport.location.city
+  });
   return newReport;
 }
 
@@ -865,6 +943,7 @@ export async function updateReportStatus(
     officialGovStatus?: OfficialGovStatus;
     assignedDepartment?: string;
     assignedOfficer?: string;
+    assignedTeam?: string;
     resolutionNote?: string;
     resolutionPhotos?: string[];
   },
@@ -892,7 +971,24 @@ export async function updateReportStatus(
     if (!data) return null;
     const updatedRow = data as unknown as SupabaseReportRow;
     if (!updatedRow.reference_id) return null;
-    return await getReportById(updatedRow.reference_id);
+
+    if (updates.assignedTeam) {
+      await supabase
+        .from('incident_reports')
+        .update({ assigned_team: updates.assignedTeam })
+        .eq('reference_id', updatedRow.reference_id);
+    }
+
+    const hydrated = await getReportById(updatedRow.reference_id);
+    if (hydrated) {
+      emitRealtimeEvent('report:updated', {
+        id: hydrated.id,
+        status: hydrated.status,
+        officialGovStatus: hydrated.officialGovStatus,
+        actor
+      });
+    }
+    return hydrated;
   }
 
   const db = readLocalDb();
@@ -906,6 +1002,7 @@ export async function updateReportStatus(
   if (updates.officialGovStatus) target.officialGovStatus = updates.officialGovStatus;
   if (updates.assignedDepartment) target.assignedDepartment = updates.assignedDepartment;
   if (updates.assignedOfficer) target.assignedOfficer = updates.assignedOfficer;
+  if (updates.assignedTeam) target.assignedTeam = updates.assignedTeam;
   if (updates.resolutionNote) target.resolutionNote = updates.resolutionNote;
   if (updates.resolutionPhotos) target.resolutionPhotos = updates.resolutionPhotos;
 
@@ -935,6 +1032,134 @@ export async function updateReportStatus(
     linkedIssue.status = updates.status;
   }
 
+  writeLocalDb(db);
+  emitRealtimeEvent('report:updated', {
+    id: target.id,
+    status: target.status,
+    officialGovStatus: target.officialGovStatus,
+    actor
+  });
+  return target;
+}
+
+export async function escalateReport(
+  id: string,
+  reason: string,
+  actor = 'Citizen Escalation'
+): Promise<IncidentReport | null> {
+  const normalizedId = id.trim().toUpperCase();
+  const now = new Date().toISOString();
+  const supervisor = 'Nodal Supervisor & Municipal Escalation Cell';
+  const supabase = getSupabaseAdmin();
+
+  if (supabase) {
+    const existing = await getReportById(normalizedId);
+    if (!existing) return null;
+
+    const nextScore = Math.min(100, existing.priorityScore + 15);
+    const { data: rowData, error } = await supabase
+      .from('incident_reports')
+      .update({
+        escalated: true,
+        escalated_to: supervisor,
+        escalated_at: now,
+        escalation_reason: reason,
+        priority_score: nextScore,
+        updated_at: now
+      })
+      .eq('reference_id', normalizedId)
+      .select('id')
+      .maybeSingle();
+
+    if (error || !rowData) return null;
+
+    await supabase.from('report_history').insert({
+      report_id: rowData.id,
+      status: existing.status,
+      note: `Escalated to ${supervisor}. Reason: ${reason}`,
+      updated_by: actor,
+      created_at: now
+    });
+
+    await supabase.from('audit_logs').insert({
+      external_id: `aud-${Date.now()}`,
+      report_id: rowData.id,
+      target_reference_id: normalizedId,
+      action: 'ESCALATE_REPORT',
+      actor,
+      details: `Escalated ${normalizedId} to ${supervisor}: ${reason}`,
+      created_at: now
+    });
+
+    const updated = await getReportById(normalizedId);
+    if (updated) {
+      emitRealtimeEvent('report:escalated', { id: updated.id, escalatedTo: supervisor });
+    }
+    return updated;
+  }
+
+  const db = readLocalDb();
+  const target = db.reports.find((r) => r.id.toUpperCase() === normalizedId);
+  if (!target) return null;
+
+  target.escalated = true;
+  target.escalatedTo = supervisor;
+  target.escalatedAt = now;
+  target.escalationReason = reason;
+  target.priorityScore = Math.min(100, target.priorityScore + 15);
+  target.updatedAt = now;
+  target.history.push({
+    status: target.status,
+    timestamp: now,
+    note: `Escalated to ${supervisor}. Reason: ${reason}`,
+    updatedBy: actor
+  });
+
+  db.auditLogs.unshift({
+    id: `aud-${Date.now()}`,
+    timestamp: now,
+    action: 'ESCALATE_REPORT',
+    actor,
+    targetReportId: target.id,
+    details: `Escalated ${target.id} to ${supervisor}: ${reason}`
+  });
+
+  writeLocalDb(db);
+  emitRealtimeEvent('report:escalated', { id: target.id, escalatedTo: supervisor });
+  return target;
+}
+
+export async function submitCitizenFeedback(
+  id: string,
+  rating: number,
+  comment: string
+): Promise<IncidentReport | null> {
+  const normalizedId = id.trim().toUpperCase();
+  const now = new Date().toISOString();
+  const feedback: CitizenFeedback = {
+    rating: Math.min(5, Math.max(1, Math.round(rating))),
+    comment: comment.trim(),
+    submittedAt: now
+  };
+
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('incident_reports')
+      .update({ citizen_feedback: feedback, updated_at: now })
+      .eq('reference_id', normalizedId)
+      .select('reference_id')
+      .maybeSingle();
+    if (error || !data) return null;
+    return await getReportById(normalizedId);
+  }
+
+  const db = readLocalDb();
+  const target = db.reports.find((r) => r.id.toUpperCase() === normalizedId);
+  if (!target) return null;
+
+  target.citizenFeedback = feedback;
+  target.updatedAt = now;
   writeLocalDb(db);
   return target;
 }
@@ -974,17 +1199,18 @@ export async function upvoteCommunityIssue(issueId: string): Promise<CommunityIs
     const row = data as unknown as SupabaseCommunityRow | null;
     if (!row || !row.external_id) return null;
 
-    // Fetch with linked reference IDs
     const { data: hydrated, error: fetchError } = await supabase
       .from('community_issues')
       .select(COMMUNITY_SELECT)
       .eq('external_id', row.external_id)
       .maybeSingle();
 
-    if (fetchError || !hydrated) {
-      return mapSupabaseCommunity(row);
-    }
-    return mapSupabaseCommunity(hydrated as unknown as SupabaseCommunityRow);
+    const mapped =
+      fetchError || !hydrated
+        ? mapSupabaseCommunity(row)
+        : mapSupabaseCommunity(hydrated as unknown as SupabaseCommunityRow);
+    emitRealtimeEvent('community:upvoted', { id: mapped.id, upvotedCount: mapped.upvotedCount });
+    return mapped;
   }
 
   const db = readLocalDb();
@@ -993,6 +1219,7 @@ export async function upvoteCommunityIssue(issueId: string): Promise<CommunityIs
 
   issue.upvotedCount += 1;
   writeLocalDb(db);
+  emitRealtimeEvent('community:upvoted', { id: issue.id, upvotedCount: issue.upvotedCount });
   return issue;
 }
 
@@ -1025,16 +1252,7 @@ export async function getAuditLogs(): Promise<AuditLogEntry[]> {
 }
 
 export async function getAdminStats(): Promise<AdminStatsSummary> {
-  const supabase = getSupabaseAdmin();
-  if (supabase) {
-    const { data, error } = await supabase.rpc('get_admin_stats');
-    if (error) {
-      throw new Error(`Supabase getAdminStats failed: ${error.message}`);
-    }
-    return data as AdminStatsSummary;
-  }
-
-  const allReports = await getAllReports();
+  const allReports = await getAllReports({ limit: 200 });
   const categoryCounts: Record<string, number> = {};
   for (const rep of allReports) {
     categoryCounts[rep.category] = (categoryCounts[rep.category] || 0) + 1;
@@ -1044,11 +1262,15 @@ export async function getAdminStats(): Promise<AdminStatsSummary> {
     total: allReports.length,
     submitted: allReports.filter((r) => r.status === 'Submitted').length,
     underReview: allReports.filter((r) => r.status === 'Under Review').length,
+    verified: allReports.filter((r) => r.status === 'Verified').length,
     assigned: allReports.filter((r) => r.status === 'Assigned').length,
     inProgress: allReports.filter((r) => r.status === 'In Progress').length,
     resolved: allReports.filter((r) => r.status === 'Resolved').length,
+    closed: allReports.filter((r) => r.status === 'Closed').length,
     critical: allReports.filter((r) => r.urgency === 'critical').length,
     accidents: allReports.filter((r) => r.type === 'accident').length,
+    overdue: allReports.filter((r) => isReportOverdue(r)).length,
+    escalated: allReports.filter((r) => r.escalated).length,
     categoryCounts
   };
 }

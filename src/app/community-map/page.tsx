@@ -15,6 +15,8 @@ import {
   RefreshCw,
   Eye
 } from 'lucide-react';
+import DynamicLeafletMap, { type MapMarkerItem } from '@/components/DynamicLeafletMap';
+import { useRealtimeEvents } from '@/lib/useRealtimeEvents';
 import { CommunityIssue } from '@/lib/types';
 
 const EMPTY_UPVOTED: string[] = [];
@@ -120,6 +122,27 @@ export default function CommunityMapPage() {
     return matchesCity && matchesCat;
   });
 
+  useRealtimeEvents((evt) => {
+    if (evt.type === 'community:upvoted' || evt.type === 'report:created') {
+      fetch('/api/community')
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.success && d.data) setIssues(d.data);
+        })
+        .catch(() => {});
+    }
+  });
+
+  const mapMarkers: MapMarkerItem[] = filteredIssues.map((issue) => ({
+    id: issue.id,
+    lat: issue.lat,
+    lng: issue.lng,
+    title: issue.title,
+    subtitle: `${issue.address}, ${issue.city} • ${issue.reportCount} reports`,
+    badge: `${issue.upvotedCount} upvotes • ${issue.status}`,
+    color: issue.urgency === 'critical' ? 'red' : issue.status === 'Resolved' ? 'emerald' : 'amber'
+  }));
+
   return (
     <div className="flex-1 bg-slate-50 dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-8">
@@ -206,22 +229,20 @@ export default function CommunityMapPage() {
               </span>
             </div>
 
-            {/* Stylized Visual City Map Canvas */}
-            <div className="relative flex-1 my-4 bg-gradient-to-br from-slate-950 to-slate-900 rounded-2xl border border-slate-800 p-4 flex flex-col justify-center overflow-hidden">
-              {/* Grid Lines simulating city streets */}
-              <div className="absolute inset-0 opacity-15 pointer-events-none">
-                <svg width="100%" height="100%">
-                  <defs>
-                    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#94a3b8" strokeWidth="1" />
-                    </pattern>
-                  </defs>
-                  <rect width="100%" height="100%" fill="url(#grid)" />
-                </svg>
-              </div>
+            {/* Interactive OpenStreetMap View */}
+            <div className="my-4 space-y-4">
+              <DynamicLeafletMap
+                markers={mapMarkers}
+                selectedId={activeIssue?.id || null}
+                onSelectMarker={(id) => {
+                  const found = filteredIssues.find((i) => i.id === id);
+                  if (found) setActiveIssue(found);
+                }}
+                heightClassName="h-[340px]"
+              />
 
-              {/* Pins placed across map */}
-              <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Pins list */}
+              <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {filteredIssues.map((issue) => {
                   const isSelected = activeIssue?.id === issue.id;
                   return (
