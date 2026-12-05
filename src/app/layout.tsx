@@ -8,7 +8,7 @@ import ChatbotWidget from '@/components/ChatbotWidget';
 export const metadata: Metadata = {
   title: 'RAKSHAK | Indian Public Assistance & Emergency Support Platform',
   description:
-    'Har Mushkil Mein, Aapke Saath. Unified emergency response (Call 112), civic complaints, accident reporting, verified public directories, and AI assistance across India.',
+    'Har Mushkil Mein, Aapke Saath. Unified emergency response (Call 112), civic complaints, accident reporting, verified public directories, and citizen assistance across India.',
   keywords: [
     'RAKSHAK',
     'Emergency India 112',
@@ -29,7 +29,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="h-full">
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-amber-400 selection:text-slate-950">
+      <body className="min-h-full flex flex-col font-sans bg-[#f7f8fa] text-slate-900 dark:bg-[#070d1b] dark:text-slate-100 antialiased selection:bg-amber-300 selection:text-slate-950">
         <LanguageProvider>
           <Navbar />
           <main className="flex-1 flex flex-col">{children}</main>

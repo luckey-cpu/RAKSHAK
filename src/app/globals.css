@@ -1,15 +1,20 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: 'Segoe UI', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'Cascadia Code', 'Consolas', ui-monospace, SFMono-Regular, monospace;
+}
+
 :root {
-  --navy-dark: #070e1e;
-  --navy-primary: #0b132b;
-  --navy-secondary: #1c2541;
-  --navy-accent: #3a506b;
+  --navy-dark: #070d1b;
+  --navy-primary: #0b1426;
+  --navy-secondary: #16223b;
+  --navy-accent: #334155;
   --emergency-red: #dc2626;
   --emergency-red-hover: #b91c1c;
-  --saffron-gold: #f59e0b;
+  --saffron-gold: #d97706;
   --tricolor-green: #059669;
-  --bg-slate: #f8fafc;
+  --bg-slate: #f7f8fa;
   --card-border: #e2e8f0;
 }
 

@@ -145,43 +145,32 @@ export default function ChatbotWidget() {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="group relative flex items-center gap-2.5 bg-gradient-to-r from-slate-900 to-indigo-950 text-white p-3.5 sm:px-5 sm:py-3.5 rounded-full shadow-2xl border-2 border-amber-400 hover:border-amber-300 transition transform hover:scale-105 active:scale-95"
-          aria-label="Ask RAKSHAK AI Chatbot"
+          className="flex items-center gap-2 bg-[#0b1426] hover:bg-slate-800 text-white px-4 py-2.5 rounded-full shadow-lg border border-slate-700 transition"
+          aria-label="Open RAKSHAK Sahayak Help Desk"
         >
-          <div className="relative">
-            <Bot className="w-6 h-6 text-amber-400" />
-            <span className="absolute -top-1 -right-1 flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-            </span>
-          </div>
-          <span className="hidden sm:inline font-bold text-sm tracking-wide">
-            Ask RAKSHAK AI
-          </span>
-          <span className="hidden sm:inline text-[10px] bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full font-black uppercase">
-            Assist
+          <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          <Bot className="w-5 h-5 text-amber-400" />
+          <span className="hidden sm:inline font-semibold text-xs">
+            RAKSHAK Sahayak
           </span>
         </button>
       )}
 
       {/* Chat Window Modal */}
       {isOpen && (
-        <div className="w-[92vw] sm:w-[420px] h-[580px] max-h-[85vh] bg-slate-900 text-white rounded-2xl shadow-2xl border-2 border-indigo-700/50 flex flex-col overflow-hidden animate-fade-in">
+        <div className="w-[92vw] sm:w-[400px] h-[540px] max-h-[82vh] bg-[#0b1426] text-white rounded-2xl shadow-2xl border border-slate-700 flex flex-col overflow-hidden">
           {/* Header */}
-          <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 px-4 py-3 border-b border-indigo-800/40 flex items-center justify-between">
+          <div className="bg-slate-950 px-4 py-3 border-b border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-amber-500/20 text-amber-400 rounded-xl border border-amber-500/30">
-                <Bot className="w-5 h-5" />
+              <div className="p-2 bg-slate-800 text-amber-400 rounded-lg border border-slate-700">
+                <Bot className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="font-bold text-sm text-white flex items-center gap-1.5">
-                  RAKSHAK AI
-                  <span className="text-[10px] bg-red-600 px-1.5 py-0.2 rounded font-semibold text-white">
-                    Live
-                  </span>
+                <h4 className="font-bold text-sm text-white">
+                  RAKSHAK Sahayak
                 </h4>
                 <p className="text-[11px] text-slate-400">
-                  {isScriptedDemo ? 'Intelligent Multi-lingual Mode' : 'Connected to Gemini AI'}
+                  {isScriptedDemo ? 'Citizen Help Desk (EN / HI / Hinglish)' : 'Connected to Gemini Help Desk'}
                 </p>
               </div>
             </div>
