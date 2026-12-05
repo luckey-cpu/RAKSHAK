@@ -22,6 +22,28 @@ import {
 } from 'lucide-react';
 import { IncidentReport, ReportStatus, OfficialGovStatus, AuditLogEntry } from '@/lib/types';
 
+interface AdminStats {
+  total: number;
+  submitted: number;
+  underReview: number;
+  assigned: number;
+  inProgress: number;
+  resolved: number;
+  critical: number;
+  accidents: number;
+  categoryCounts?: Record<string, number>;
+}
+
+interface ReportUpdatePayload {
+  status: ReportStatus;
+  officialGovStatus: OfficialGovStatus;
+  assignedDepartment?: string;
+  assignedOfficer?: string;
+  resolutionNote?: string;
+  resolutionPhotos?: string[];
+  actor: string;
+}
+
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
@@ -34,7 +56,7 @@ export default function AdminPage() {
   // Admin Data
   const [reports, setReports] = useState<IncidentReport[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<AdminStats | null>(null);
   const [loadingData, setLoadingData] = useState(false);
 
   // Active Report Modal
@@ -51,25 +73,6 @@ export default function AdminPage() {
   // Filters & Priority Sorting (USP #6: Smart Priority Queue)
   const [filterType, setFilterType] = useState('all');
   const [sortBy, setSortBy] = useState<'priority' | 'date'>('priority');
-
-  // Verify auth session
-  const checkSession = async () => {
-    try {
-      const res = await fetch('/api/auth');
-      const data = await res.json();
-      if (data.authenticated && data.user) {
-        setIsAuthenticated(true);
-        setCurrentUser(data.user);
-        loadAdminData();
-      } else {
-        setIsAuthenticated(false);
-      }
-    } catch {
-      setIsAuthenticated(false);
-    } finally {
-      setAuthChecking(false);
-    }
-  };
 
   const loadAdminData = async () => {
     setLoadingData(true);
@@ -96,7 +99,28 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    checkSession();
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/auth');
+        const data = await res.json();
+        if (!active) return;
+        if (data.authenticated && data.user) {
+          setIsAuthenticated(true);
+          setCurrentUser(data.user);
+          await loadAdminData();
+        } else {
+          setIsAuthenticated(false);
+        }
+      } catch {
+        if (active) setIsAuthenticated(false);
+      } finally {
+        if (active) setAuthChecking(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -172,7 +196,7 @@ export default function AdminPage() {
     setUpdating(true);
 
     try {
-      const updates: any = {
+      const updates: ReportUpdatePayload = {
         status: editStatus,
         officialGovStatus: editGovStatus,
         assignedDepartment: editDept.trim() || undefined,

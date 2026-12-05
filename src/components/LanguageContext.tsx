@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
 import { Language } from '@/lib/types';
 import { translations, getTranslation } from '@/lib/translations';
 
@@ -20,71 +20,108 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Language>('en');
-  const [accessibility, setAccessibility] = useState<AccessibilitySettings>({
-    contrast: 'normal',
-    fontSize: 'normal'
-  });
+const DEFAULT_ACCESSIBILITY: AccessibilitySettings = {
+  contrast: 'normal',
+  fontSize: 'normal'
+};
 
-  useEffect(() => {
-    // Restore user preferences
-    try {
-      const savedLang = localStorage.getItem('rakshak_lang') as Language;
-      if (savedLang && ['en', 'hi', 'hinglish'].includes(savedLang)) {
-        setLanguageState(savedLang);
-      }
-      const savedContrast = localStorage.getItem('rakshak_contrast') as 'normal' | 'high';
-      const savedFontSize = localStorage.getItem('rakshak_font') as 'normal' | 'large' | 'xlarge';
-      if (savedContrast || savedFontSize) {
-        setAccessibility({
-          contrast: savedContrast || 'normal',
-          fontSize: savedFontSize || 'normal'
-        });
-      }
-    } catch {
-      // LocalStorage unavailable
-    }
-  }, []);
+let cachedLangRaw: string | null = null;
+let cachedLang: Language = 'en';
+let cachedContrastRaw: string | null = null;
+let cachedFontRaw: string | null = null;
+let cachedAccessibility: AccessibilitySettings = DEFAULT_ACCESSIBILITY;
 
-  const setLanguage = (lang: Language) => {
-    setLanguageState(lang);
-    try {
-      localStorage.setItem('rakshak_lang', lang);
-    } catch {}
+function subscribePrefs(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener('rakshak-prefs', callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener('rakshak-prefs', callback);
   };
+}
 
-  const setContrast = (contrast: 'normal' | 'high') => {
-    setAccessibility(prev => {
-      const next = { ...prev, contrast };
-      try {
-        localStorage.setItem('rakshak_contrast', contrast);
-      } catch {}
-      return next;
-    });
+function getLangSnapshot(): Language {
+  try {
+    const raw = localStorage.getItem('rakshak_lang');
+    if (raw !== cachedLangRaw) {
+      cachedLangRaw = raw;
+      cachedLang = raw && ['en', 'hi', 'hinglish'].includes(raw) ? (raw as Language) : 'en';
+    }
+    return cachedLang;
+  } catch {
+    return 'en';
+  }
+}
 
-    if (contrast === 'high') {
+function getLangServerSnapshot(): Language {
+  return 'en';
+}
+
+function getAccessibilitySnapshot(): AccessibilitySettings {
+  try {
+    const cRaw = localStorage.getItem('rakshak_contrast');
+    const fRaw = localStorage.getItem('rakshak_font');
+    if (cRaw !== cachedContrastRaw || fRaw !== cachedFontRaw) {
+      cachedContrastRaw = cRaw;
+      cachedFontRaw = fRaw;
+      cachedAccessibility = {
+        contrast: cRaw === 'high' ? 'high' : 'normal',
+        fontSize: fRaw === 'large' || fRaw === 'xlarge' ? fRaw : 'normal'
+      };
+    }
+    return cachedAccessibility;
+  } catch {
+    return DEFAULT_ACCESSIBILITY;
+  }
+}
+
+function getAccessibilityServerSnapshot(): AccessibilitySettings {
+  return DEFAULT_ACCESSIBILITY;
+}
+
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  const language = useSyncExternalStore(subscribePrefs, getLangSnapshot, getLangServerSnapshot);
+  const accessibility = useSyncExternalStore(
+    subscribePrefs,
+    getAccessibilitySnapshot,
+    getAccessibilityServerSnapshot
+  );
+
+  // Sync accessibility classes onto <html> (external DOM system)
+  useEffect(() => {
+    if (accessibility.contrast === 'high') {
       document.documentElement.classList.add('high-contrast');
     } else {
       document.documentElement.classList.remove('high-contrast');
     }
+
+    document.documentElement.classList.remove('font-size-large', 'font-size-xlarge');
+    if (accessibility.fontSize === 'large') {
+      document.documentElement.classList.add('font-size-large');
+    } else if (accessibility.fontSize === 'xlarge') {
+      document.documentElement.classList.add('font-size-xlarge');
+    }
+  }, [accessibility]);
+
+  const setLanguage = (lang: Language) => {
+    try {
+      localStorage.setItem('rakshak_lang', lang);
+      window.dispatchEvent(new Event('rakshak-prefs'));
+    } catch {}
+  };
+
+  const setContrast = (contrast: 'normal' | 'high') => {
+    try {
+      localStorage.setItem('rakshak_contrast', contrast);
+      window.dispatchEvent(new Event('rakshak-prefs'));
+    } catch {}
   };
 
   const setFontSize = (fontSize: 'normal' | 'large' | 'xlarge') => {
-    setAccessibility(prev => {
-      const next = { ...prev, fontSize };
-      try {
-        localStorage.setItem('rakshak_font', fontSize);
-      } catch {}
-      return next;
-    });
-
-    document.documentElement.classList.remove('font-size-large', 'font-size-xlarge');
-    if (fontSize === 'large') {
-      document.documentElement.classList.add('font-size-large');
-    } else if (fontSize === 'xlarge') {
-      document.documentElement.classList.add('font-size-xlarge');
-    }
+    try {
+      localStorage.setItem('rakshak_font', fontSize);
+      window.dispatchEvent(new Event('rakshak-prefs'));
+    } catch {}
   };
 
   const t = (key: keyof typeof translations['en']): string => {

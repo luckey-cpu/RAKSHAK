@@ -1,39 +1,22 @@
-import { NextResponse } from 'next/server';
-import { getAllReports, getAuditLogs } from '@/lib/db';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAdminSessionFromRequest } from '@/lib/auth';
+import { getAdminStats, getAuditLogs } from '@/lib/db';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const session = getAdminSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized: valid staff session required.' },
+      { status: 401 }
+    );
+  }
+
   try {
-    const allReports = getAllReports();
-    const auditLogs = getAuditLogs();
-
-    const total = allReports.length;
-    const submitted = allReports.filter(r => r.status === 'Submitted').length;
-    const underReview = allReports.filter(r => r.status === 'Under Review').length;
-    const assigned = allReports.filter(r => r.status === 'Assigned').length;
-    const inProgress = allReports.filter(r => r.status === 'In Progress').length;
-    const resolved = allReports.filter(r => r.status === 'Resolved').length;
-    const critical = allReports.filter(r => r.urgency === 'critical').length;
-    const accidents = allReports.filter(r => r.type === 'accident').length;
-
-    // Category breakdown
-    const categoryCounts: Record<string, number> = {};
-    for (const rep of allReports) {
-      categoryCounts[rep.category] = (categoryCounts[rep.category] || 0) + 1;
-    }
+    const [stats, auditLogs] = await Promise.all([getAdminStats(), getAuditLogs()]);
 
     return NextResponse.json({
       success: true,
-      stats: {
-        total,
-        submitted,
-        underReview,
-        assigned,
-        inProgress,
-        resolved,
-        critical,
-        accidents,
-        categoryCounts
-      },
+      stats,
       auditLogs
     });
   } catch (error) {

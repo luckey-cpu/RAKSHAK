@@ -3,7 +3,7 @@ import { getCommunityIssues, upvoteCommunityIssue } from '@/lib/db';
 
 export async function GET() {
   try {
-    const issues = getCommunityIssues();
+    const issues = await getCommunityIssues();
     return NextResponse.json({ success: true, data: issues });
   } catch (error) {
     console.error('API Community GET error:', error);
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const updated = upvoteCommunityIssue(issueId);
+    const updated = await upvoteCommunityIssue(String(issueId));
     if (!updated) {
       return NextResponse.json(
         { success: false, error: 'Issue not found' },

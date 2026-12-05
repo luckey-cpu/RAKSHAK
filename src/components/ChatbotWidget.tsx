@@ -35,6 +35,7 @@ export default function ChatbotWidget() {
   const [loading, setLoading] = useState(false);
   const [isScriptedDemo, setIsScriptedDemo] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const msgCounterRef = useRef(0);
 
   const [messages, setMessages] = useState<ChatMessageItem[]>([
     {
@@ -74,8 +75,9 @@ export default function ChatbotWidget() {
     const query = (textToSend || input).trim();
     if (!query || loading) return;
 
+    const userMsgId = `usr-${++msgCounterRef.current}`;
     const userMessage: ChatMessageItem = {
-      id: `usr-${Date.now()}`,
+      id: userMsgId,
       sender: 'user',
       text: query,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -97,7 +99,7 @@ export default function ChatbotWidget() {
       if (data.success) {
         setIsScriptedDemo(!!data.isScriptedDemo);
         const botMessage: ChatMessageItem = {
-          id: `bot-${Date.now()}`,
+          id: `bot-${++msgCounterRef.current}`,
           sender: 'assistant',
           text: data.reply,
           suggestedAction: data.suggestedAction,
@@ -106,7 +108,7 @@ export default function ChatbotWidget() {
         setMessages(prev => [...prev, botMessage]);
       } else {
         const fallbackMessage: ChatMessageItem = {
-          id: `bot-${Date.now()}`,
+          id: `bot-${++msgCounterRef.current}`,
           sender: 'assistant',
           text: 'Maaf kijiye, temporary issue hai. Kisi bhi emergency ke liye turant 112 dial karein.',
           suggestedAction: {
@@ -121,7 +123,7 @@ export default function ChatbotWidget() {
     } catch (err) {
       console.error('Chatbot error:', err);
       const errMessage: ChatMessageItem = {
-        id: `bot-${Date.now()}`,
+        id: `bot-${++msgCounterRef.current}`,
         sender: 'assistant',
         text: 'Network error. Urgent emergency ke liye please 112 dial karein.',
         suggestedAction: {

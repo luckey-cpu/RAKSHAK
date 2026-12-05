@@ -27,7 +27,7 @@ function TrackContent() {
 
   const [searchId, setSearchId] = useState(initialId);
   const [report, setReport] = useState<IncidentReport | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(initialId));
   const [error, setError] = useState('');
 
   const fetchReport = async (idToFetch: string) => {
@@ -56,9 +56,32 @@ function TrackContent() {
   };
 
   useEffect(() => {
-    if (initialId) {
-      fetchReport(initialId);
-    }
+    if (!initialId.trim()) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/reports/${encodeURIComponent(initialId.trim())}`);
+        const data = await res.json();
+        if (!active) return;
+        if (data.success && data.data) {
+          setReport(data.data);
+          setError('');
+        } else {
+          setReport(null);
+          setError(data.error || `No report found with reference ID "${initialId.trim()}".`);
+        }
+      } catch {
+        if (active) {
+          setError('Network error while searching for report.');
+          setReport(null);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [initialId]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {

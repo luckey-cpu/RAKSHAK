@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import {
   WifiOff,
   Wifi,
@@ -28,9 +28,64 @@ interface OfflineDraft {
   syncedReferenceId?: string;
 }
 
+const EMPTY_DRAFTS: OfflineDraft[] = [];
+let cachedDraftsRaw: string | null = null;
+let cachedDraftsParsed: OfflineDraft[] = EMPTY_DRAFTS;
+
+function subscribeOnline(callback: () => void) {
+  window.addEventListener('online', callback);
+  window.addEventListener('offline', callback);
+  return () => {
+    window.removeEventListener('online', callback);
+    window.removeEventListener('offline', callback);
+  };
+}
+
+function getOnlineSnapshot(): boolean {
+  return navigator.onLine;
+}
+
+function getOnlineServerSnapshot(): boolean {
+  return true;
+}
+
+function subscribeDrafts(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener('rakshak-drafts', callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener('rakshak-drafts', callback);
+  };
+}
+
+function getDraftsSnapshot(): OfflineDraft[] {
+  try {
+    const raw = localStorage.getItem('rakshak_offline_drafts');
+    if (raw !== cachedDraftsRaw) {
+      cachedDraftsRaw = raw;
+      cachedDraftsParsed = raw ? (JSON.parse(raw) as OfflineDraft[]) : EMPTY_DRAFTS;
+    }
+    return cachedDraftsParsed;
+  } catch {
+    return EMPTY_DRAFTS;
+  }
+}
+
+function getDraftsServerSnapshot(): OfflineDraft[] {
+  return EMPTY_DRAFTS;
+}
+
 export default function OfflineModePage() {
-  const [isOnline, setIsOnline] = useState(true);
-  const [drafts, setDrafts] = useState<OfflineDraft[]>([]);
+  const isOnline = useSyncExternalStore(
+    subscribeOnline,
+    getOnlineSnapshot,
+    getOnlineServerSnapshot
+  );
+  const drafts = useSyncExternalStore(
+    subscribeDrafts,
+    getDraftsSnapshot,
+    getDraftsServerSnapshot
+  );
   const [syncingId, setSyncingId] = useState<string | null>(null);
 
   // Form inputs for offline draft
@@ -41,32 +96,10 @@ export default function OfflineModePage() {
   const [urgency, setUrgency] = useState('high');
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  useEffect(() => {
-    setIsOnline(navigator.onLine);
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    // Load drafts from localStorage
-    try {
-      const stored = localStorage.getItem('rakshak_offline_drafts');
-      if (stored) {
-        setDrafts(JSON.parse(stored));
-      }
-    } catch {}
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
   const saveDraftsToStorage = (updatedDrafts: OfflineDraft[]) => {
-    setDrafts(updatedDrafts);
     try {
       localStorage.setItem('rakshak_offline_drafts', JSON.stringify(updatedDrafts));
+      window.dispatchEvent(new Event('rakshak-drafts'));
     } catch {}
   };
 

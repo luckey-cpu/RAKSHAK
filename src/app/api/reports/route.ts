@@ -1,16 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAllReports, createIncidentReport } from '@/lib/db';
+import { getAdminSessionFromRequest } from '@/lib/auth';
+import { getReportsPage, createIncidentReport, redactReportPII } from '@/lib/db';
 import { ReportType, ReportUrgency } from '@/lib/types';
 
 export async function GET(request: NextRequest) {
+  const isAdmin = Boolean(getAdminSessionFromRequest(request));
+
   try {
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type') || undefined;
     const status = searchParams.get('status') || undefined;
     const category = searchParams.get('category') || undefined;
+    const cursor = searchParams.get('cursor') || undefined;
+    const limitParam = searchParams.get('limit');
+    const limit = limitParam ? Number(limitParam) : undefined;
 
-    const reports = getAllReports({ type, status, category });
-    return NextResponse.json({ success: true, count: reports.length, data: reports });
+    const { reports, nextCursor } = await getReportsPage({
+      type,
+      status,
+      category,
+      cursor,
+      limit: Number.isFinite(limit) ? limit : undefined
+    });
+
+    const safeReports = isAdmin ? reports : reports.map(redactReportPII);
+
+    return NextResponse.json({
+      success: true,
+      count: safeReports.length,
+      nextCursor,
+      data: safeReports
+    });
   } catch (error) {
     console.error('API Reports GET error:', error);
     return NextResponse.json(
@@ -24,7 +44,6 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    // Validate essential fields
     if (!body.title || !body.category || !body.description || !body.location?.address) {
       return NextResponse.json(
         {
@@ -40,7 +59,7 @@ export async function POST(request: NextRequest) {
       ? body.urgency
       : 'medium';
 
-    const newReport = createIncidentReport({
+    const newReport = await createIncidentReport({
       type,
       category: String(body.category).trim(),
       title: String(body.title).trim(),

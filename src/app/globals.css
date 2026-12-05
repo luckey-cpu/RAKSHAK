@@ -51,6 +51,41 @@ html.font-size-xlarge {
   animation: emergency-pulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
 }
 
+/* Step transition animation */
+@keyframes slide-in-step {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-slide-step {
+  animation: slide-in-step 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* High Contrast Mode enhancements */
+.high-contrast .triage-card {
+  border-width: 2px !important;
+  border-color: #000000 !important;
+  box-shadow: none !important;
+}
+
+.high-contrast .triage-card-selected {
+  outline: 3px solid #000000 !important;
+  background-color: #fef08a !important; /* High contrast yellow highlight */
+  color: #000000 !important;
+}
+
+.high-contrast button:focus-visible,
+.high-contrast a:focus-visible {
+  outline: 4px solid #000000 !important;
+  outline-offset: 2px;
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 8px;

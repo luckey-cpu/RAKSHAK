@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   MapPin,
@@ -17,40 +17,70 @@ import {
 } from 'lucide-react';
 import { CommunityIssue } from '@/lib/types';
 
+const EMPTY_UPVOTED: string[] = [];
+let cachedUpvotedRaw: string | null = null;
+let cachedUpvotedParsed: string[] = EMPTY_UPVOTED;
+
+function subscribeUpvoted(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener('rakshak-upvoted', callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener('rakshak-upvoted', callback);
+  };
+}
+
+function getUpvotedSnapshot(): string[] {
+  try {
+    const raw = localStorage.getItem('rakshak_upvoted');
+    if (raw !== cachedUpvotedRaw) {
+      cachedUpvotedRaw = raw;
+      cachedUpvotedParsed = raw ? (JSON.parse(raw) as string[]) : EMPTY_UPVOTED;
+    }
+    return cachedUpvotedParsed;
+  } catch {
+    return EMPTY_UPVOTED;
+  }
+}
+
+function getUpvotedServerSnapshot(): string[] {
+  return EMPTY_UPVOTED;
+}
+
 export default function CommunityMapPage() {
   const [issues, setIssues] = useState<CommunityIssue[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [selectedCity, setSelectedCity] = useState('All');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeIssue, setActiveIssue] = useState<CommunityIssue | null>(null);
-  const [upvotedIds, setUpvotedIds] = useState<string[]>([]);
+  const upvotedIds = useSyncExternalStore(
+    subscribeUpvoted,
+    getUpvotedSnapshot,
+    getUpvotedServerSnapshot
+  );
   const [upvoting, setUpvoting] = useState<string | null>(null);
 
-  const fetchIssues = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/community');
-      const data = await res.json();
-      if (data.success && data.data) {
-        setIssues(data.data);
-        if (data.data.length > 0) {
-          setActiveIssue(data.data[0]);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load community issues:', e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchIssues();
-    // Load previously upvoted issues from local storage
-    try {
-      const saved = localStorage.getItem('rakshak_upvoted');
-      if (saved) setUpvotedIds(JSON.parse(saved));
-    } catch {}
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/community');
+        const data = await res.json();
+        if (active && data.success && data.data) {
+          setIssues(data.data);
+          if (data.data.length > 0) {
+            setActiveIssue(data.data[0]);
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load community issues:', e);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleUpvote = async (issueId: string) => {
@@ -72,9 +102,9 @@ export default function CommunityMapPage() {
           setActiveIssue(data.data);
         }
         const updated = [...upvotedIds, issueId];
-        setUpvotedIds(updated);
         try {
           localStorage.setItem('rakshak_upvoted', JSON.stringify(updated));
+          window.dispatchEvent(new Event('rakshak-upvoted'));
         } catch {}
       }
     } catch (e) {

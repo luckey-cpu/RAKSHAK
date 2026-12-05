@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { Mic, MicOff, Sparkles, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
 
 interface ParsedVoiceData {
@@ -16,26 +16,30 @@ interface VoiceReporterProps {
   className?: string;
 }
 
+function subscribeNoop() {
+  return () => {};
+}
+
+function getSpeechSupportedSnapshot(): boolean {
+  const win = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+  return Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
+}
+
+function getSpeechSupportedServerSnapshot(): boolean {
+  return true;
+}
+
 export default function VoiceReporter({ onParsedResult, className = '' }: VoiceReporterProps) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [speechSupported, setSpeechSupported] = useState(true);
+  const speechSupported = useSyncExternalStore(
+    subscribeNoop,
+    getSpeechSupportedSnapshot,
+    getSpeechSupportedServerSnapshot
+  );
   const [recognitionInstance, setRecognitionInstance] = useState<unknown>(null);
   const [parsedPreview, setParsedPreview] = useState<ParsedVoiceData | null>(null);
   const [selectedVoiceLang, setSelectedVoiceLang] = useState<'hi-IN' | 'en-IN'>('hi-IN');
-
-  useEffect(() => {
-    // Check SpeechRecognition support in browser
-    if (typeof window !== 'undefined') {
-      const SpeechRecognition =
-        (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition ||
-        (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
-
-      if (!SpeechRecognition) {
-        setSpeechSupported(false);
-      }
-    }
-  }, []);
 
   const parseVoiceInput = (text: string): ParsedVoiceData => {
     const lower = text.toLowerCase();

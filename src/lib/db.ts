@@ -1,5 +1,7 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { getSupabaseAdmin } from './supabase/admin';
 import {
   IncidentReport,
   CommunityIssue,
@@ -7,7 +9,9 @@ import {
   AdminUser,
   ReportUrgency,
   ReportStatus,
-  OfficialGovStatus
+  OfficialGovStatus,
+  FamilyAssistData,
+  ReportHistoryItem
 } from './types';
 
 interface DatabaseSchema {
@@ -15,6 +19,26 @@ interface DatabaseSchema {
   communityIssues: CommunityIssue[];
   auditLogs: AuditLogEntry[];
   adminUsers: AdminUser[];
+}
+
+export interface AdminStatsSummary {
+  total: number;
+  submitted: number;
+  underReview: number;
+  assigned: number;
+  inProgress: number;
+  resolved: number;
+  critical: number;
+  accidents: number;
+  categoryCounts: Record<string, number>;
+}
+
+export interface ReportFilterOptions {
+  type?: string;
+  status?: string;
+  category?: string;
+  limit?: number;
+  cursor?: string;
 }
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -28,13 +52,11 @@ export function calculatePriorityScore(
 ): number {
   let score = 20;
 
-  // Urgency weight
   if (urgency === 'critical') score += 45;
   else if (urgency === 'high') score += 30;
   else if (urgency === 'medium') score += 15;
   else score += 5;
 
-  // Category weight
   const catLower = category.toLowerCase();
   if (
     catLower.includes('accident') ||
@@ -58,9 +80,211 @@ export function calculatePriorityScore(
 }
 
 export function generateReferenceId(): string {
-  const randomNum = Math.floor(10000 + Math.random() * 90000);
+  const randomNum = crypto.randomInt(10000, 100000);
   return `RAK-2026-${randomNum}`;
 }
+
+export function redactReportPII(report: IncidentReport): IncidentReport {
+  return {
+    ...report,
+    reporterPhone: undefined,
+    reporterEmail: undefined,
+    reportedFor: report.reportedFor
+      ? {
+          ...report.reportedFor,
+          contactNumber: undefined
+        }
+      : undefined
+  };
+}
+
+// ============================================================================
+// SUPABASE ROW MAPPERS & QUERY CONSTANTS
+// ============================================================================
+
+interface SupabaseHistoryRow {
+  status: ReportStatus;
+  note: string;
+  updated_by: string;
+  created_at: string;
+}
+
+interface SupabaseReportRow {
+  id: number;
+  reference_id: string;
+  type: 'civic' | 'accident';
+  category: string;
+  title: string;
+  description: string;
+  address: string;
+  landmark: string | null;
+  city: string;
+  state: string;
+  pincode: string | null;
+  lat: number | null;
+  lng: number | null;
+  urgency: ReportUrgency;
+  priority_score: number;
+  status: ReportStatus;
+  official_gov_status: OfficialGovStatus;
+  photos: string[] | null;
+  reporter_name: string | null;
+  reporter_phone: string | null;
+  reporter_email: string | null;
+  reported_for: FamilyAssistData | null;
+  assigned_department: string | null;
+  assigned_officer: string | null;
+  resolution_note: string | null;
+  resolution_photos: string[] | null;
+  resolved_at: string | null;
+  upvotes: number;
+  created_at: string;
+  updated_at: string;
+  report_history?: SupabaseHistoryRow[];
+}
+
+interface SupabaseCommunityRow {
+  external_id: string;
+  title: string;
+  category: string;
+  address: string;
+  city: string;
+  lat: number;
+  lng: number;
+  report_count: number;
+  status: ReportStatus;
+  urgency: ReportUrgency;
+  primary_photo: string | null;
+  upvoted_count: number;
+  community_issue_reports?: Array<{
+    incident_reports: { reference_id: string } | Array<{ reference_id: string }> | null;
+  }>;
+}
+
+interface SupabaseAuditLogRow {
+  external_id: string;
+  target_reference_id: string | null;
+  action: string;
+  actor: string;
+  details: string;
+  created_at: string;
+}
+
+const REPORT_SELECT = `
+  id, reference_id, type, category, title, description,
+  address, landmark, city, state, pincode, lat, lng,
+  urgency, priority_score, status, official_gov_status,
+  photos, reporter_name, reporter_phone, reporter_email, reported_for,
+  assigned_department, assigned_officer, resolution_note, resolution_photos,
+  resolved_at, upvotes, created_at, updated_at,
+  report_history ( status, note, updated_by, created_at )
+`;
+
+const COMMUNITY_SELECT = `
+  external_id, title, category, address, city, lat, lng,
+  report_count, status, urgency, primary_photo, upvoted_count,
+  community_issue_reports (
+    incident_reports ( reference_id )
+  )
+`;
+
+function mapSupabaseReport(row: SupabaseReportRow): IncidentReport {
+  const history: ReportHistoryItem[] = (row.report_history || [])
+    .slice()
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    .map((h) => ({
+      status: h.status,
+      timestamp: h.created_at,
+      note: h.note,
+      updatedBy: h.updated_by
+    }));
+
+  return {
+    id: row.reference_id,
+    type: row.type,
+    category: row.category,
+    title: row.title,
+    description: row.description,
+    location: {
+      address: row.address,
+      landmark: row.landmark ?? undefined,
+      city: row.city,
+      state: row.state,
+      pincode: row.pincode ?? undefined,
+      lat: row.lat ?? undefined,
+      lng: row.lng ?? undefined
+    },
+    urgency: row.urgency,
+    priorityScore: row.priority_score,
+    status: row.status,
+    officialGovStatus: row.official_gov_status,
+    photos: row.photos ?? [],
+    reporterName: row.reporter_name ?? undefined,
+    reporterPhone: row.reporter_phone ?? undefined,
+    reporterEmail: row.reporter_email ?? undefined,
+    reportedFor: row.reported_for ?? undefined,
+    assignedDepartment: row.assigned_department ?? undefined,
+    assignedOfficer: row.assigned_officer ?? undefined,
+    resolutionNote: row.resolution_note ?? undefined,
+    resolutionPhotos: row.resolution_photos ?? undefined,
+    resolvedAt: row.resolved_at ?? undefined,
+    upvotes: row.upvotes,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    history
+  };
+}
+
+function mapSupabaseCommunity(row: SupabaseCommunityRow): CommunityIssue {
+  const reportsIncluded: string[] = [];
+  for (const link of row.community_issue_reports || []) {
+    if (!link.incident_reports) continue;
+    if (Array.isArray(link.incident_reports)) {
+      for (const ir of link.incident_reports) {
+        if (ir.reference_id) reportsIncluded.push(ir.reference_id);
+      }
+    } else if (link.incident_reports.reference_id) {
+      reportsIncluded.push(link.incident_reports.reference_id);
+    }
+  }
+
+  return {
+    id: row.external_id,
+    title: row.title,
+    category: row.category,
+    address: row.address,
+    city: row.city,
+    lat: row.lat,
+    lng: row.lng,
+    reportCount: row.report_count,
+    status: row.status,
+    urgency: row.urgency,
+    primaryPhoto: row.primary_photo ?? undefined,
+    reportsIncluded,
+    upvotedCount: row.upvoted_count
+  };
+}
+
+function parseReportCursor(cursor?: string): { priorityScore: number; createdAt: string; rowId: number } | null {
+  if (!cursor) return null;
+  const parts = cursor.split('|');
+  if (parts.length !== 3) return null;
+  const priorityScore = Number(parts[0]);
+  const createdAt = parts[1];
+  const rowId = Number(parts[2]);
+  if (!Number.isFinite(priorityScore) || !Number.isFinite(rowId) || !createdAt) {
+    return null;
+  }
+  return { priorityScore, createdAt, rowId };
+}
+
+function encodeReportCursor(row: Pick<SupabaseReportRow, 'priority_score' | 'created_at' | 'id'>): string {
+  return `${row.priority_score}|${row.created_at}|${row.id}`;
+}
+
+// ============================================================================
+// LOCAL JSON FALLBACK (Used only when Supabase env keys are not configured)
+// ============================================================================
 
 const initialSeedData: DatabaseSchema = {
   adminUsers: [
@@ -83,7 +307,8 @@ const initialSeedData: DatabaseSchema = {
       type: 'civic',
       category: 'Potholes & Damaged Roads',
       title: 'Deep hazardous pothole near Madhyam Marg intersection',
-      description: 'Approximately 2.5 feet wide, 8 inches deep pothole right on the active lane causing severe two-wheeler skids.',
+      description:
+        'Approximately 2.5 feet wide, 8 inches deep pothole right on the active lane causing severe two-wheeler skids.',
       location: {
         address: 'Near Madhyam Marg, Sector 3, Mansarovar',
         landmark: 'Opposite City Park Gate 2',
@@ -98,7 +323,8 @@ const initialSeedData: DatabaseSchema = {
       status: 'Resolved',
       officialGovStatus: 'Resolved by Civic Body',
       photos: ['/sample-pothole-before.svg'],
-      resolutionNote: 'Ward 42 repair team inspected the road on 14 Oct. Asphalt patch work and leveling completed. Inspected by JDA junior engineer.',
+      resolutionNote:
+        'Ward 42 repair team inspected the road on 14 Oct. Asphalt patch work and leveling completed. Inspected by JDA junior engineer.',
       resolutionPhotos: ['/sample-pothole-after.svg'],
       resolvedAt: '2026-10-14T16:30:00Z',
       reporterName: 'Sunil Mathur',
@@ -146,7 +372,8 @@ const initialSeedData: DatabaseSchema = {
       type: 'civic',
       category: 'Electricity Faults & Dangling Wires',
       title: 'Sparking low-hanging transformer wire over pedestrian sidewalk',
-      description: 'A 440V distribution cable snapped during high winds and is dangling 4 feet above the walking path near the community school.',
+      description:
+        'A 440V distribution cable snapped during high winds and is dangling 4 feet above the walking path near the community school.',
       location: {
         address: 'Near Govt Senior Secondary School, C-Scheme',
         landmark: 'Subhash Marg Junction',
@@ -194,7 +421,8 @@ const initialSeedData: DatabaseSchema = {
       type: 'accident',
       category: 'Road Accident (Two-Wheeler / Pedestrian)',
       title: 'Two-wheeler collision at Ring Road slip road',
-      description: 'Motorbike slipped on loose gravel near intersection. Rider received arm abrasion. 112 was called by bystander.',
+      description:
+        'Motorbike slipped on loose gravel near intersection. Rider received arm abrasion. 112 was called by bystander.',
       location: {
         address: 'Ring Road Bypass near Durgapura Flyover',
         landmark: 'Pillar No. 44',
@@ -235,7 +463,8 @@ const initialSeedData: DatabaseSchema = {
       type: 'civic',
       category: 'Open Manholes & Infrastructure Risks',
       title: 'Missing iron manhole cover on unlit street',
-      description: 'Stormwater manhole lid broken and missing for 3 days. Extremely dangerous at night for pedestrians and cyclists.',
+      description:
+        'Stormwater manhole lid broken and missing for 3 days. Extremely dangerous at night for pedestrians and cyclists.',
       location: {
         address: 'Plot 12, Malviya Nagar Sector 4',
         landmark: 'Near Calgiri Hospital turn',
@@ -335,7 +564,7 @@ const initialSeedData: DatabaseSchema = {
       category: 'Water Leakage & Supply Issues',
       address: 'Near Linking Road, Bandra West',
       city: 'Mumbai',
-      lat: 19.0600,
+      lat: 19.06,
       lng: 72.8362,
       reportCount: 8,
       status: 'In Progress',
@@ -372,7 +601,7 @@ const initialSeedData: DatabaseSchema = {
   ]
 };
 
-function readDb(): DatabaseSchema {
+function readLocalDb(): DatabaseSchema {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -389,7 +618,7 @@ function readDb(): DatabaseSchema {
   }
 }
 
-function writeDb(data: DatabaseSchema): void {
+function writeLocalDb(data: DatabaseSchema): void {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -402,36 +631,169 @@ function writeDb(data: DatabaseSchema): void {
   }
 }
 
-// Queries & Mutations
-export function getAllReports(filter?: { type?: string; status?: string; category?: string }): IncidentReport[] {
-  const db = readDb();
-  let result = db.reports;
+// ============================================================================
+// PUBLIC ASYNC DATA ACCESS LAYER (Supabase Postgres + Local Fallback)
+// ============================================================================
+
+export async function getReportsPage(filter?: ReportFilterOptions): Promise<{
+  reports: IncidentReport[];
+  nextCursor: string | null;
+}> {
+  const limit = Math.min(200, Math.max(1, filter?.limit ?? 100));
+  const supabase = getSupabaseAdmin();
+
+  if (supabase) {
+    let query = supabase
+      .from('incident_reports')
+      .select(REPORT_SELECT)
+      .order('priority_score', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .order('created_at', { ascending: true, referencedTable: 'report_history' })
+      .limit(limit + 1);
+
+    if (filter?.type) {
+      query = query.eq('type', filter.type);
+    }
+    if (filter?.status) {
+      query = query.ilike('status', filter.status.trim());
+    }
+    if (filter?.category) {
+      query = query.ilike('category', `%${filter.category.trim()}%`);
+    }
+
+    const parsedCursor = parseReportCursor(filter?.cursor);
+    if (parsedCursor) {
+      const { priorityScore, createdAt, rowId } = parsedCursor;
+      query = query.or(
+        `priority_score.lt.${priorityScore},and(priority_score.eq.${priorityScore},created_at.lt.${createdAt}),and(priority_score.eq.${priorityScore},created_at.eq.${createdAt},id.lt.${rowId})`
+      );
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      throw new Error(`Supabase getReportsPage failed: ${error.message}`);
+    }
+
+    const rows = (data || []) as unknown as SupabaseReportRow[];
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const nextCursor = hasMore ? encodeReportCursor(pageRows[pageRows.length - 1]) : null;
+
+    return {
+      reports: pageRows.map(mapSupabaseReport),
+      nextCursor
+    };
+  }
+
+  const db = readLocalDb();
+  let result = db.reports.slice();
   if (filter?.type) {
-    result = result.filter(r => r.type === filter.type);
+    result = result.filter((r) => r.type === filter.type);
   }
   if (filter?.status) {
-    result = result.filter(r => r.status.toLowerCase() === filter.status?.toLowerCase());
+    result = result.filter((r) => r.status.toLowerCase() === filter.status?.toLowerCase());
   }
   if (filter?.category) {
-    result = result.filter(r => r.category.toLowerCase().includes(filter.category!.toLowerCase()));
+    result = result.filter((r) => r.category.toLowerCase().includes(filter.category!.toLowerCase()));
   }
-  // Sort by priorityScore descending, then date
-  return result.sort((a, b) => b.priorityScore - a.priorityScore || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  result.sort(
+    (a, b) =>
+      b.priorityScore - a.priorityScore ||
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+
+  return {
+    reports: result.slice(0, limit),
+    nextCursor: null
+  };
 }
 
-export function getReportById(id: string): IncidentReport | null {
-  const db = readDb();
-  const report = db.reports.find(r => r.id.toLowerCase() === id.trim().toLowerCase());
+export async function getAllReports(filter?: ReportFilterOptions): Promise<IncidentReport[]> {
+  const { reports } = await getReportsPage(filter);
+  return reports;
+}
+
+export async function getReportById(id: string): Promise<IncidentReport | null> {
+  const normalizedId = id.trim().toUpperCase();
+  if (!normalizedId) return null;
+
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    // Exact normalized reference_id hits unique B-tree index in O(1)
+    const { data, error } = await supabase
+      .from('incident_reports')
+      .select(REPORT_SELECT)
+      .eq('reference_id', normalizedId)
+      .order('created_at', { ascending: true, referencedTable: 'report_history' })
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Supabase getReportById failed: ${error.message}`);
+    }
+
+    return data ? mapSupabaseReport(data as unknown as SupabaseReportRow) : null;
+  }
+
+  const db = readLocalDb();
+  const report = db.reports.find((r) => r.id.toUpperCase() === normalizedId);
   return report || null;
 }
 
-export function createIncidentReport(reportInput: Omit<IncidentReport, 'id' | 'createdAt' | 'updatedAt' | 'history' | 'priorityScore' | 'status' | 'officialGovStatus' | 'upvotes'>): IncidentReport {
-  const db = readDb();
-  const id = generateReferenceId();
-  const now = new Date().toISOString();
-
+export async function createIncidentReport(
+  reportInput: Omit<
+    IncidentReport,
+    'id' | 'createdAt' | 'updatedAt' | 'history' | 'priorityScore' | 'status' | 'officialGovStatus' | 'upvotes'
+  >
+): Promise<IncidentReport> {
   const isVulnerable = !!(reportInput.reportedFor?.isReportingForSomeoneElse || reportInput.type === 'accident');
   const priorityScore = calculatePriorityScore(reportInput.category, reportInput.urgency, isVulnerable);
+
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const referenceId = generateReferenceId();
+      const { data, error } = await supabase.rpc('create_incident_report', {
+        p_reference_id: referenceId,
+        p_type: reportInput.type,
+        p_category: reportInput.category,
+        p_title: reportInput.title,
+        p_description: reportInput.description,
+        p_address: reportInput.location.address,
+        p_landmark: reportInput.location.landmark ?? null,
+        p_city: reportInput.location.city,
+        p_state: reportInput.location.state,
+        p_pincode: reportInput.location.pincode ?? null,
+        p_lat: reportInput.location.lat ?? null,
+        p_lng: reportInput.location.lng ?? null,
+        p_urgency: reportInput.urgency,
+        p_priority_score: priorityScore,
+        p_photos: reportInput.photos ?? [],
+        p_reporter_name: reportInput.reporterName ?? 'Citizen Reporter',
+        p_reporter_phone: reportInput.reporterPhone ?? null,
+        p_reporter_email: reportInput.reporterEmail ?? null,
+        p_reported_for: reportInput.reportedFor ?? null
+      });
+
+      if (error) {
+        if (error.code === '23505' && attempt < 2) {
+          continue;
+        }
+        throw new Error(`Supabase createIncidentReport failed: ${error.message}`);
+      }
+
+      const created = data as unknown as SupabaseReportRow;
+      const hydrated = await getReportById(created.reference_id);
+      if (hydrated) return hydrated;
+      return mapSupabaseReport({ ...created, report_history: [] });
+    }
+    throw new Error('Failed to generate unique reference ID');
+  }
+
+  const db = readLocalDb();
+  const id = generateReferenceId();
+  const now = new Date().toISOString();
 
   const newReport: IncidentReport = {
     ...reportInput,
@@ -454,7 +816,6 @@ export function createIncidentReport(reportInput: Omit<IncidentReport, 'id' | 'c
 
   db.reports.unshift(newReport);
 
-  // Also log audit entry
   db.auditLogs.unshift({
     id: `aud-${Date.now()}`,
     timestamp: now,
@@ -464,10 +825,10 @@ export function createIncidentReport(reportInput: Omit<IncidentReport, 'id' | 'c
     details: `Filed ${newReport.type} report: ${newReport.category} at ${newReport.location.address}`
   });
 
-  // Check if a community issue should be created or updated for this location
   const matchingIssue = db.communityIssues.find(
-    ci => ci.city.toLowerCase() === newReport.location.city.toLowerCase() &&
-          ci.category.toLowerCase() === newReport.category.toLowerCase()
+    (ci) =>
+      ci.city.toLowerCase() === newReport.location.city.toLowerCase() &&
+      ci.category.toLowerCase() === newReport.category.toLowerCase()
   );
 
   if (matchingIssue) {
@@ -493,11 +854,11 @@ export function createIncidentReport(reportInput: Omit<IncidentReport, 'id' | 'c
     });
   }
 
-  writeDb(db);
+  writeLocalDb(db);
   return newReport;
 }
 
-export function updateReportStatus(
+export async function updateReportStatus(
   id: string,
   updates: {
     status?: ReportStatus;
@@ -508,9 +869,34 @@ export function updateReportStatus(
     resolutionPhotos?: string[];
   },
   actor: string
-): IncidentReport | null {
-  const db = readDb();
-  const index = db.reports.findIndex(r => r.id.toLowerCase() === id.trim().toLowerCase());
+): Promise<IncidentReport | null> {
+  const normalizedId = id.trim().toUpperCase();
+  const supabase = getSupabaseAdmin();
+
+  if (supabase) {
+    const { data, error } = await supabase.rpc('update_report_status', {
+      p_reference_id: normalizedId,
+      p_status: updates.status ?? null,
+      p_official_gov_status: updates.officialGovStatus ?? null,
+      p_assigned_department: updates.assignedDepartment ?? null,
+      p_assigned_officer: updates.assignedOfficer ?? null,
+      p_resolution_note: updates.resolutionNote ?? null,
+      p_resolution_photos: updates.resolutionPhotos ?? null,
+      p_actor: actor
+    });
+
+    if (error) {
+      throw new Error(`Supabase updateReportStatus failed: ${error.message}`);
+    }
+
+    if (!data) return null;
+    const updatedRow = data as unknown as SupabaseReportRow;
+    if (!updatedRow.reference_id) return null;
+    return await getReportById(updatedRow.reference_id);
+  }
+
+  const db = readLocalDb();
+  const index = db.reports.findIndex((r) => r.id.toUpperCase() === normalizedId);
   if (index === -1) return null;
 
   const now = new Date().toISOString();
@@ -535,42 +921,134 @@ export function updateReportStatus(
     updatedBy: actor
   });
 
-  // Audit log
   db.auditLogs.unshift({
     id: `aud-${Date.now()}`,
     timestamp: now,
     action: 'STATUS_UPDATE',
     actor,
-    targetReportId: id,
-    details: `Updated report ${id} to ${target.status}. ${updates.resolutionNote || ''}`
+    targetReportId: target.id,
+    details: `Updated report ${target.id} to ${target.status}. ${updates.resolutionNote || ''}`
   });
 
-  // Update community issue if linked
-  const linkedIssue = db.communityIssues.find(ci => ci.reportsIncluded.includes(id));
+  const linkedIssue = db.communityIssues.find((ci) => ci.reportsIncluded.includes(target.id));
   if (linkedIssue && updates.status) {
     linkedIssue.status = updates.status;
   }
 
-  writeDb(db);
+  writeLocalDb(db);
   return target;
 }
 
-export function getCommunityIssues(): CommunityIssue[] {
-  const db = readDb();
+export async function getCommunityIssues(): Promise<CommunityIssue[]> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('community_issues')
+      .select(COMMUNITY_SELECT)
+      .order('upvoted_count', { ascending: false })
+      .order('report_count', { ascending: false })
+      .order('id', { ascending: true });
+
+    if (error) {
+      throw new Error(`Supabase getCommunityIssues failed: ${error.message}`);
+    }
+
+    return ((data || []) as unknown as SupabaseCommunityRow[]).map(mapSupabaseCommunity);
+  }
+
+  const db = readLocalDb();
   return db.communityIssues;
 }
 
-export function upvoteCommunityIssue(issueId: string): CommunityIssue | null {
-  const db = readDb();
-  const issue = db.communityIssues.find(i => i.id === issueId);
+export async function upvoteCommunityIssue(issueId: string): Promise<CommunityIssue | null> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase.rpc('upvote_community_issue', {
+      p_external_id: issueId
+    });
+
+    if (error) {
+      throw new Error(`Supabase upvoteCommunityIssue failed: ${error.message}`);
+    }
+
+    const row = data as unknown as SupabaseCommunityRow | null;
+    if (!row || !row.external_id) return null;
+
+    // Fetch with linked reference IDs
+    const { data: hydrated, error: fetchError } = await supabase
+      .from('community_issues')
+      .select(COMMUNITY_SELECT)
+      .eq('external_id', row.external_id)
+      .maybeSingle();
+
+    if (fetchError || !hydrated) {
+      return mapSupabaseCommunity(row);
+    }
+    return mapSupabaseCommunity(hydrated as unknown as SupabaseCommunityRow);
+  }
+
+  const db = readLocalDb();
+  const issue = db.communityIssues.find((i) => i.id === issueId);
   if (!issue) return null;
 
   issue.upvotedCount += 1;
-  writeDb(db);
+  writeLocalDb(db);
   return issue;
 }
 
-export function getAuditLogs(): AuditLogEntry[] {
-  const db = readDb();
+export async function getAuditLogs(): Promise<AuditLogEntry[]> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('audit_logs')
+      .select('external_id, target_reference_id, action, actor, details, created_at')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(50);
+
+    if (error) {
+      throw new Error(`Supabase getAuditLogs failed: ${error.message}`);
+    }
+
+    return ((data || []) as unknown as SupabaseAuditLogRow[]).map((row) => ({
+      id: row.external_id,
+      timestamp: row.created_at,
+      action: row.action,
+      actor: row.actor,
+      targetReportId: row.target_reference_id ?? undefined,
+      details: row.details
+    }));
+  }
+
+  const db = readLocalDb();
   return db.auditLogs.slice(0, 50);
+}
+
+export async function getAdminStats(): Promise<AdminStatsSummary> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase.rpc('get_admin_stats');
+    if (error) {
+      throw new Error(`Supabase getAdminStats failed: ${error.message}`);
+    }
+    return data as AdminStatsSummary;
+  }
+
+  const allReports = await getAllReports();
+  const categoryCounts: Record<string, number> = {};
+  for (const rep of allReports) {
+    categoryCounts[rep.category] = (categoryCounts[rep.category] || 0) + 1;
+  }
+
+  return {
+    total: allReports.length,
+    submitted: allReports.filter((r) => r.status === 'Submitted').length,
+    underReview: allReports.filter((r) => r.status === 'Under Review').length,
+    assigned: allReports.filter((r) => r.status === 'Assigned').length,
+    inProgress: allReports.filter((r) => r.status === 'In Progress').length,
+    resolved: allReports.filter((r) => r.status === 'Resolved').length,
+    critical: allReports.filter((r) => r.urgency === 'critical').length,
+    accidents: allReports.filter((r) => r.type === 'accident').length,
+    categoryCounts
+  };
 }
